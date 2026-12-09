@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="362"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="363"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -211,7 +211,9 @@ body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:var(--bg-page)
 
 /* Card stats grid */
 .card-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:5px;margin-bottom:4px}
-.cg-item{background:var(--bg-panel);border-radius:6px;padding:4px 7px;display:flex;flex-direction:column;justify-content:space-between;min-height:40px;min-width:0;overflow:hidden}
+.cg-item{background:var(--bg-panel);border-radius:6px;padding:4px 7px;display:flex;flex-direction:column;justify-content:space-between;min-height:40px;max-height:58px;min-width:0;overflow:hidden}
+/* iPhone Safari 偶爾會把某一排格子（融資／ROE／RS那排）撐得特別高：限制格子最高高度、每排依內容自動高度 */
+.card-grid{grid-auto-rows:auto;align-items:stretch}
 .cg-lbl{font-size:11px;color:var(--text-secondary);text-align:left}
 .cg-val{font-size:15px;font-weight:600;color:var(--text-primary);line-height:1.2;text-align:right}
 .card-inst:empty{display:none}
@@ -1531,6 +1533,7 @@ function adminRemoveUser(email){
 <!-- SORT BAR -->
 <div class="sbar" id="sbar">
   <button class="sbtn admin-only" id="vg-filter-btn" onclick="toggleVgFilter()" title="績優價值成長股：近4季EPS>3、本益比<30、現金殖利率>3%、累計營收年增>10%、現金配息率>70%（全市場都會找）">💎 績優價值</button>
+  <button class="sbtn" id="news-filter-btn" onclick="toggleNewsFilter()" title="只顯示 Excel「公司動態」欄有內容的個股（營收公告、自結獲利、法說會等）">📰 公司動態</button>
   <button class="sbtn on" data-k="pct" onclick="setSrtToggle(this,'pct','漲跌幅 ↑','漲跌幅 ↓')">漲跌幅 ↑</button>
   <button class="sbtn" data-k="close" onclick="setSrtToggle(this,'close','股價高→低','股價低→高')">股價高→低</button>
   <button class="sbtn admin-only" data-k="rs" onclick="setSrtToggle(this,'rs','RS% ↑','RS% ↓')">RS% ↑</button>
@@ -2471,6 +2474,14 @@ function _vgLineHtml(code){
   }).join('');
   return '<div style="display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:13px;line-height:1.5;">'+head+chips+'</div>';
 }
+var newsFilterOn = false;
+function toggleNewsFilter(){
+  newsFilterOn = !newsFilterOn;
+  var b = document.getElementById('news-filter-btn');
+  if(b){ b.style.borderColor = newsFilterOn?'#58a6ff':''; b.style.color = newsFilterOn?'#58a6ff':''; b.style.background = newsFilterOn?'#58a6ff22':''; }
+  render();
+}
+function _hasNews(s){ var n = s && s.news ? String(s.news).trim() : ''; return !!n && n!=='--'; }
 var vgFilterOn = false;
 function toggleVgFilter(){
   vgFilterOn = !vgFilterOn;
@@ -2493,12 +2504,13 @@ function _vgMarketExtras(){
 }
 function getFilt(){
   var d=D;
-  if(window._hcatCodes && window._hcatCodes.length){
+  // 產業分類（細產業排行跳轉）：先縮到該產業，再往下疊加 💎/📰/⭐/集團/概念股 等篩選（交集）
+  var _hcatOn = !!(window._hcatCodes && window._hcatCodes.length);
+  if(_hcatOn){
     d=d.filter(function(s){ return window._hcatCodes.indexOf(String(s.code))>=0; });
-    return d;
   }
-  if(sel.length) d=d.filter(function(s){return s.tags.some(function(t){return sel.indexOf(t)>=0;});});
-  if(searchQ){
+  if(!_hcatOn && sel.length) d=d.filter(function(s){return s.tags.some(function(t){return sel.indexOf(t)>=0;});});
+  if(!_hcatOn && searchQ){
     var q=searchQ;
     d=d.filter(function(s){
       return s.code.toLowerCase().indexOf(q)>=0 || s.name.toLowerCase().indexOf(q)>=0;
@@ -2506,7 +2518,7 @@ function getFilt(){
     d=d.concat(_rsOnlySearchExtras(q));
   }
   if(vgFilterOn){
-    if(!searchQ) d = d.concat(_vgMarketExtras());
+    if(!searchQ && !_hcatOn) d = d.concat(_vgMarketExtras());
     d = d.filter(function(s){ var c=_vgCheck(s.code); return c && c.all; });
   }
   // 星星（私人備註）／敲敲話（共同筆記）／我的最愛，這三個篩選鈕可以同時開，同時開時是聯集：符合任一種就顯示
@@ -2518,6 +2530,8 @@ function getFilt(){
   }
   if(groupFilter) d=d.filter(function(s){return (groupMap[String(s.code)]||[]).indexOf(groupFilter)>=0;});
   if(conceptFilter) d=d.filter(function(s){return (conceptMap[String(s.code)]||[]).indexOf(conceptFilter)>=0;});
+  // 📰 公司動態：只留 Excel「公司動態」欄有內容的個股，可與其他篩選疊加（交集）
+  if(newsFilterOn) d=d.filter(_hasNews);
   return d;
 }
 
@@ -2550,7 +2564,7 @@ function render(){
   // 一旦有搜尋或任何篩選条件，結果集通常就小得多，不受影響、仍然顯示全部符合項目。
   var RENDER_CAP = 200;
   var _noFilterActive = !searchQ && !vgFilterOn && !sel.length && !groupFilter && !conceptFilter
-    && !(window._hcatCodes && window._hcatCodes.length) && !noteFilterOn && !allNoteFilterOn && !favFilterOn;
+    && !(window._hcatCodes && window._hcatCodes.length) && !noteFilterOn && !allNoteFilterOn && !favFilterOn && !newsFilterOn;
   var renderData = data;
   var _hiddenCount = 0;
   if(_noFilterActive && data.length > RENDER_CAP){
@@ -3774,7 +3788,7 @@ function processRows(rows,filename){
     // 代碼欄可能是數字(2302)、帶空格(' 2302 ')或小數('2302.0')，統一正規化為4位字串
     var rawCode=String(r[COL.code]).trim().replace(/\.0+$/,'');
     var cleanCode=/^\d+$/.test(rawCode)?rawCode.padStart(4,'0'):rawCode;
-    nd.push({code:cleanCode,name:COL.name?String(r[COL.name]||'').trim():'',close:COL.close?sf(r[COL.close]):null,pct:COL.pct?sf(r[COL.pct]):null,avg:COL.avg?sf(r[COL.avg]):null,volume:COL.volume?sf(r[COL.volume]):null,turnover:COL.turnover?sf(r[COL.turnover]):null,turnval:COL.turnval?sfAmt(r[COL.turnval]):null,capital:COL.capital?sf(r[COL.capital]):null,bvps:COL.bvps?sf(r[COL.bvps]):null,margin:COL.margin?sf(r[COL.margin]):null,position:COL.pos&&r[COL.pos]?String(r[COL.pos]).trim():'',tags:ts,rs:COL.rs?sf(r[COL.rs]):null,grossmargin:COL.grossmargin?sf(r[COL.grossmargin]):null,eps:COL.eps?sf(r[COL.eps]):null,dahubuy:COL.dahubuy?sf(r[COL.dahubuy]):null,dahuchai:COL.dahuchai?sf(r[COL.dahuchai]):null,dahuQ:COL.dahuq&&r[COL.dahuq]?String(r[COL.dahuq]).trim():null,dahuLv:COL.dahulv?sf(r[COL.dahulv]):null,revgrowth:COL.revgrowth?sf(r[COL.revgrowth]):null,revytd:COL.revytd?sf(r[COL.revytd]):null,chg5d:COL.chg5d?sf(r[COL.chg5d]):null,chg20d:COL.chg20d?sf(r[COL.chg20d]):null,pe:COL.pe?sf(r[COL.pe]):null,roe:COL.roe?sf(r[COL.roe]):null,news:COL.news&&r[COL.news]?String(r[COL.news]).trim():''});
+    nd.push({code:cleanCode,name:COL.name?String(r[COL.name]||'').trim():'',close:COL.close?sf(r[COL.close]):null,pct:COL.pct?sf(r[COL.pct]):null,avg:COL.avg?sf(r[COL.avg]):null,volume:COL.volume?sf(r[COL.volume]):null,turnover:COL.turnover?sf(r[COL.turnover]):null,turnval:COL.turnval?sfAmt(r[COL.turnval]):null,capital:COL.capital?sf(r[COL.capital]):null,bvps:COL.bvps?sf(r[COL.bvps]):null,margin:COL.margin?sf(r[COL.margin]):null,position:COL.pos&&r[COL.pos]?String(r[COL.pos]).trim():'',tags:ts,rs:COL.rs?sf(r[COL.rs]):null,grossmargin:COL.grossmargin?sf(r[COL.grossmargin]):null,eps:COL.eps?sf(r[COL.eps]):null,dahubuy:COL.dahubuy?sf(r[COL.dahubuy]):null,dahuchai:COL.dahuchai?sf(r[COL.dahuchai]):null,dahuQ:COL.dahuq&&r[COL.dahuq]?String(r[COL.dahuq]).trim():null,dahuLv:COL.dahulv?sf(r[COL.dahulv]):null,revgrowth:COL.revgrowth?sf(r[COL.revgrowth]):null,revytd:COL.revytd?sf(r[COL.revytd]):null,chg5d:COL.chg5d?sf(r[COL.chg5d]):null,chg20d:COL.chg20d?sf(r[COL.chg20d]):null,pe:COL.pe?sf(r[COL.pe]):null,roe:COL.roe?sf(r[COL.roe]):null,news:(function(v){v=COL.news&&r[COL.news]!=null?String(r[COL.news]).trim():'';return (v==='--'||v==='null')?'':v;})()});
   });
   if(!nd.length){alert('沒有讀到有效資料');return;}
   D_RAW=nd;
