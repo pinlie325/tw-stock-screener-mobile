@@ -8955,8 +8955,8 @@ function valCalc(){
   var trendVal = document.getElementById('val-trendVal');
   if(sma20!==null && sma60!==null){
     momentumCount++;
-    if(price>sma20 && sma20>sma60){ trendVal.textContent='多頭排列'; trendLight.style.background='#3fb950'; trendVal.style.color='#3fb950'; momentumScore+=1; }
-    else if(price<sma20 && sma20<sma60){ trendVal.textContent='空頭排列'; trendLight.style.background='#f85149'; trendVal.style.color='#f85149'; momentumScore-=1; }
+    if(price>sma20 && sma20>sma60){ trendVal.textContent='多頭排列'; trendLight.style.background='#f85149'; trendVal.style.color='#f85149'; momentumScore+=1; }
+    else if(price<sma20 && sma20<sma60){ trendVal.textContent='空頭排列'; trendLight.style.background='#3fb950'; trendVal.style.color='#3fb950'; momentumScore-=1; }
     else { trendVal.textContent='糾結'; trendLight.style.background='#d29922'; trendVal.style.color='#d29922'; }
   } else {
     trendVal.textContent='未填'; trendLight.style.background='var(--border)'; trendVal.style.color='var(--text-secondary)';
@@ -8966,8 +8966,11 @@ function valCalc(){
   var kdVal = document.getElementById('val-kdVal');
   if(kdK!==null && kdD!==null){
     momentumCount++;
-    if(kdK>kdD){ kdVal.textContent='黃金交叉'; kdLight.style.background='#3fb950'; kdVal.style.color='#3fb950'; momentumScore+=1; }
-    else { kdVal.textContent='死亡交叉'; kdLight.style.background='#f85149'; kdVal.style.color='#f85149'; momentumScore-=1; }
+    // 這裡只拿得到「今天」的K、D，看不出有沒有真的交叉，所以只描述K在D上方或下方；兩者差不到2視為糾結
+    var kdTag = 'K'+kdK.toFixed(0)+' / D'+kdD.toFixed(0);
+    if(Math.abs(kdK-kdD)<2){ kdVal.textContent='K≈D 糾結（'+kdTag+'）'; kdLight.style.background='#d29922'; kdVal.style.color='#d29922'; }
+    else if(kdK>kdD){ kdVal.textContent='K>D 偏多（'+kdTag+'）'; kdLight.style.background='#f85149'; kdVal.style.color='#f85149'; momentumScore+=1; }
+    else { kdVal.textContent='K<D 偏空（'+kdTag+'）'; kdLight.style.background='#3fb950'; kdVal.style.color='#3fb950'; momentumScore-=1; }
   } else {
     kdVal.textContent='未填'; kdLight.style.background='var(--border)'; kdVal.style.color='var(--text-secondary)';
   }
@@ -8977,8 +8980,8 @@ function valCalc(){
   if(rs!==null){
     momentumCount++;
     rsValEl.textContent = (rs>=0?'+':'')+rs.toFixed(2)+'%';
-    if(rs>0){ rsLight.style.background='#3fb950'; rsValEl.style.color='#3fb950'; momentumScore+=1; }
-    else { rsLight.style.background='#f85149'; rsValEl.style.color='#f85149'; momentumScore-=1; }
+    if(rs>0){ rsLight.style.background='#f85149'; rsValEl.style.color='#f85149'; momentumScore+=1; }
+    else { rsLight.style.background='#3fb950'; rsValEl.style.color='#3fb950'; momentumScore-=1; }
   } else {
     rsValEl.textContent='未填'; rsLight.style.background='var(--border)'; rsValEl.style.color='var(--text-secondary)';
   }
