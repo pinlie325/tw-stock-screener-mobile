@@ -136,10 +136,10 @@ body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:var(--bg-page)
 
 /* ── CARDS ── */
 .cards{flex:1;min-height:0;padding:8px 5px calc(64px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr;gap:8px;overflow-y:auto;align-content:start}
-@media(min-width:640px){.cards{grid-template-columns:1fr 1fr;padding:10px 12px 64px}}
+@media(min-width:960px){.cards{grid-template-columns:1fr 1fr;padding:10px 12px 64px}}
 /* 桌機兩欄檢視時，中間欄縫放一個可拖曳調整欄寬比例的把手（參考Tide潮汐：拖曳調整寬度，雙擊還原預設） */
 #col-resize-handle{display:none;position:fixed;top:95px;bottom:0;left:50%;transform:translateX(-50%);width:20px;z-index:50;align-items:center;justify-content:center;cursor:col-resize;user-select:none;-webkit-user-select:none}
-@media(min-width:640px){#col-resize-handle.on{display:flex}}
+@media(min-width:960px){#col-resize-handle.on{display:flex}}
 #col-resize-line{position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--border);opacity:0.7;transform:translateX(-50%);pointer-events:none}
 #col-resize-grip{position:relative;width:16px;height:56px;background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;cursor:col-resize;z-index:1;user-select:none;-webkit-user-select:none;transition:background-color .15s,border-color .15s}
 #col-resize-grip::before{content:'';position:absolute;left:50%;top:50%;width:3px;height:3px;border-radius:50%;background:var(--text-dim);box-shadow:0 -7px 0 var(--text-dim),0 7px 0 var(--text-dim);transform:translate(-50%,-50%);transition:background-color .15s,box-shadow .15s}
@@ -9125,10 +9125,12 @@ function _applyColSplit(pct){
 // 手機是單欄(1fr)，桌機才是可拖曳的兩欄比例；用grid的百分比欄寬不會自動扣掉欄縫(gap)，
 // 兩欄用百分比各佔一半時實際會比容器寬「多」一個gap，導致中間把手位置跟卡片真正的縫隙對不齊，
 // 所以改用calc()，欄寬先扣掉gap再依比例分配，並用.cards實際量到的位置精準算出縫隙中心點。
+// 視窗寬度小於這個值就用單欄卡片（要跟上面 CSS 的 @media(min-width:960px) 一致）
+var CARDS_2COL_MIN = 960;
 function _syncColSplitToDOM(){
   var cardsEl = document.getElementById('cards');
   if(!cardsEl) return;
-  if(window.innerWidth < 640){
+  if(window.innerWidth < CARDS_2COL_MIN){
     cardsEl.style.gridTemplateColumns = ''; // 交還給CSS控制（單欄1fr），避免JS設的inline樣式蓋掉手機版面
   } else {
     var cs = getComputedStyle(cardsEl);
@@ -9141,7 +9143,7 @@ function _positionColResizeHandle(){
   var handle = document.getElementById('col-resize-handle');
   var cardsEl = document.getElementById('cards');
   if(!handle || !cardsEl) return;
-  if(window.innerWidth < 640){ handle.classList.remove('on'); return; }
+  if(window.innerWidth < CARDS_2COL_MIN){ handle.classList.remove('on'); return; }
   handle.classList.add('on');
   var rect = cardsEl.getBoundingClientRect();
   var cs = getComputedStyle(cardsEl);
