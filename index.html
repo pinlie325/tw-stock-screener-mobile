@@ -7866,9 +7866,9 @@ function fetchMacroBoard(force){
       if(btn){ btn.disabled = false; btn.textContent = '🔄 重新整理'; }
     });
 }
-// ── 市場參考看板的技術分析圖（台幣匯率、VIX）：日K＋MA20/MA60＋布林通道＋KD，下方自動判讀型態 ──
+// ── 市場參考看板的技術分析圖（美元指數、台幣匯率、VIX）：日K＋MA20/MA60＋布林通道＋KD，下方自動判讀型態 ──
 // 資料來源：備註GAS的 action=macroChart（代理 Yahoo Finance 近一年日K，快取15分鐘）
-var MACRO_CHART_KEYS = ['twd','vix'];
+var MACRO_CHART_KEYS = ['dxy','twd','vix'];
 var MACRO_CHART_SHOW = 120; // 畫面上顯示最近120根（約半年），前面的資料拿來算均線
 var _macroChartCache = {};  // key -> {t:抓取時間, bars:[[日期,開,高,低,收],...]}
 var _macroChartLayout = {}; // key -> 繪圖座標，給手指/滑鼠查看某一天用
@@ -7965,6 +7965,12 @@ function _drawMacroChart(k, hoverIdx){
     ctx.strokeStyle = gridC; ctx.lineWidth = 0.5; ctx.setLineDash([]);
     ctx.beginPath(); ctx.moveTo(padL,gy); ctx.lineTo(padL+plotW,gy); ctx.stroke();
     if(Math.abs(gy-lastY) >= 13){ ctx.fillStyle = dimC; ctx.fillText(gv.toFixed(k==='twd'?2:1), padL+plotW+4, gy); } // 避免跟最新價標籤重疊
+  }
+  // 美元指數參考線：100（市場常用的強弱分水嶺）
+  if(k==='dxy' && 100>=lo && 100<=hi){
+    var dy = Y(100); ctx.strokeStyle = '#8b949e'; ctx.lineWidth = 1; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(padL,dy); ctx.lineTo(padL+plotW,dy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#8b949e'; ctx.fillText('100', padL+2, dy-7);
   }
   // VIX 參考線：20 警戒、30 恐慌
   if(k==='vix'){
@@ -8104,6 +8110,14 @@ function _macroTaRender(k, ind){
     if(trend==='down') meaning.push('VIX 呈空頭排列，代表恐慌退燒，股市氣氛逐步改善。');
     if(c>=up) meaning.push('VIX 衝出布林上軌代表恐慌急升，這類急升常是短線情緒高點，但不代表股市一定已經落底。');
     if(c<=lo) meaning.push('VIX 跌破布林下軌，市場非常放心，短線反而要留意波動重新放大。');
+  } else if(k==='dxy'){
+    var dl = c>=105 ? '105以上，美元相當強勢' : c>=100 ? '100～105，美元偏強' : c>=95 ? '95～100，美元中性偏弱' : '95以下，美元明顯偏弱';
+    meaning.push('美元指數目前 '+c.toFixed(2)+'，'+dl+'。');
+    if(trend==='up') meaning.push('美元呈多頭排列＝<b style="color:#f85149">美元走強</b>，資金傾向回流美元資產，新興市場（含台股）與原物料容易承壓，台幣也較易貶值。');
+    else if(trend==='down') meaning.push('美元呈空頭排列＝<b style="color:#3fb950">美元走弱</b>，資金較願意流向新興市場，對台股資金面偏有利，台幣也較易升值。');
+    else meaning.push('美元在區間內整理，全球資金方向尚不明確。');
+    if(c>=up) meaning.push('短線美元急漲衝出布林上軌，常伴隨避險情緒升溫，留意外資對亞股的賣壓。');
+    if(c<=lo) meaning.push('短線美元急跌跌破布林下軌，有利資金流向新興市場，但也要留意過度反應後的反彈。');
   } else {
     if(trend==='up') meaning.push('美元兌台幣走升＝<b style="color:#f85149">台幣貶值趨勢</b>，外資匯出的機率較高，對台股資金面偏不利；出口商則有匯兌利益。');
     else if(trend==='down') meaning.push('美元兌台幣走低＝<b style="color:#3fb950">台幣升值趨勢</b>，外資匯入的機率較高，對台股資金面偏有利；出口商則有匯兌壓力。');
