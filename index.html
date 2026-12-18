@@ -1016,7 +1016,7 @@ function adminRemoveUser(email){
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">🔍 搜尋、篩選與排序</p>
       <p style="margin:0 0 12px">搜尋框輸入股票代碼或名稱<br>產業按鈕：依細產業篩選個股<br>⭐ 只顯示管理者挑選個股<br>💬 只顯示有共同筆記（敲敲話）的個股<br>❤️ 只顯示我的最愛（點卡片上的🤍/❤️加入或移除，每個人各自的清單，別人看不到）<br>⭐💬❤️ 可以同時開，會聯集顯示（符合任一種就出現）<br>排序列：漲跌幅、股價、成交值，再點一次可切換遞增／遞減</p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">📊 卡片功能</p>
-      <p style="margin:0 0 12px">點擊卡片：展開 K 線圖，左右滑動可看歷史走勢<br>📷：截圖模式<br>CM / LINE：跳轉外部連結<br>橘／紅色標籤：處置股、注意股警示<br>大戶強度 ★：大戶買超力道在全部選股裡的排名，分五級，★越多排名越前面<br>籌碼分區、營收分區：說明見下方兩個趨勢表</p>
+      <p style="margin:0 0 12px">點擊卡片：展開 K 線圖，左右滑動可看歷史走勢<br>📷：截圖模式（右下角可匯出報告圖片）<br>CM：跳轉外部連結<br>橘／紅色標籤：處置股、注意股警示<br>大戶強度 ★：大戶買超力道在全部選股裡的排名，分五級，★越多排名越前面<br>籌碼分區、營收分區：說明見下方兩個趨勢表</p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">🐋 大戶籌碼趨勢表（底部「大戶」）</p>
       <p style="margin:0 0 12px">依大戶買賣力道，把個股分成四區，點上方卡片切換：<br>
         <span style="color:#f85149">領先</span>：大戶持續買進、買超力道強，強勢主流<br>
@@ -1145,7 +1145,7 @@ function adminRemoveUser(email){
   <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--bg-panel);flex-shrink:0">
     <span style="font-size:16px;font-weight:700;color:var(--text-primary)">❤️ 我的最愛．模擬交易</span>
     <span style="display:flex;gap:8px;align-items:center">
-      <button onclick="_favEvalCache={};_favLiveCache={};_renderFavBoard()" title="重新抓即時價並重算" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer">🔄</button>
+      <button id="fav-refresh-btn" onclick="_favManualRefresh()" title="重新抓即時價並重算" style="background:none;border:none;color:var(--text-secondary);font-size:18px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;"><span id="fav-refresh-ico" style="display:inline-block;">🔄</span><span id="fav-refresh-txt" style="font-size:12.5px;"></span></button>
       <button onclick="closeFavBoard()" style="background:none;border:none;color:var(--text-secondary);font-size:22px;cursor:pointer">✕</button>
     </span>
   </div>
@@ -1157,6 +1157,7 @@ function adminRemoveUser(email){
       </div>
       <div style="font-size:15px;font-weight:700;color:var(--text-primary);">📈 模擬交易 <span style="font-size:12px;font-weight:400;color:var(--text-secondary);">（有設定進場／目標／停損價的個股）</span></div>
       <div id="fav-stats" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;"></div>
+      <div id="fav-money"></div>
       <div id="fav-summary" style="font-size:13px;color:var(--text-secondary);line-height:1.6;"></div>
       <div id="fav-list" style="background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:hidden;"></div>
       <div id="fav-watch-title" style="font-size:15px;font-weight:700;color:var(--text-primary);margin-top:8px;">❤️ 我的最愛</div>
@@ -1174,6 +1175,11 @@ function adminRemoveUser(email){
       <span>進場日</span><div><input id="fav-trade-date" type="date" onchange="_favTradeDateChanged()" style="background:var(--bg-page);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);padding:6px 9px;font-size:15px;width:100%;box-sizing:border-box;color-scheme:dark;">
         <div id="fav-trade-dhint" style="font-size:12px;color:var(--text-dim);margin-top:4px;">改日期會自動帶入那天的收盤價（最多回溯半年）</div></div>
       <span>進場價</span><input id="fav-trade-entry" type="number" step="0.01" oninput="_favTradeTouched.entry=true;_favTradeEntryChanged()" style="background:var(--bg-page);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);padding:7px 9px;font-size:15px;width:100%;box-sizing:border-box;">
+      <span>張數</span>
+      <div><input id="fav-trade-lots" type="number" step="0.001" min="0.001" oninput="_favTradeHints()" style="background:var(--bg-page);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);padding:7px 9px;font-size:15px;width:100%;box-sizing:border-box;">
+        <div style="display:flex;gap:6px;margin-top:5px;align-items:center;flex-wrap:wrap;"><span id="fav-trade-lhint" style="font-size:12px;color:var(--text-secondary);min-width:60px;"></span>
+          <button class="yf-kbar" onclick="_favTradeLots(1)">1張</button><button class="yf-kbar" onclick="_favTradeLots(2)">2張</button><button class="yf-kbar" onclick="_favTradeLots(5)">5張</button><button class="yf-kbar" onclick="_favTradeLots(10)">10張</button></div>
+        <div style="font-size:11.5px;color:var(--text-dim);margin-top:3px;">零股可輸入小數，例如 0.1＝100股</div></div>
       <span style="color:#f85149">目標價</span>
       <div><input id="fav-trade-target" type="number" step="0.01" oninput="_favTradeTouched.target=true;_favTradeHints()" style="background:var(--bg-page);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);padding:7px 9px;font-size:15px;width:100%;box-sizing:border-box;">
         <div style="display:flex;gap:6px;margin-top:5px;align-items:center;flex-wrap:wrap;"><span id="fav-trade-thint" style="font-size:12px;color:#f85149;min-width:60px;"></span>
@@ -2613,7 +2619,6 @@ function render(){
         +'<span class="card-close" style="color:'+(s.volume!==null&&s.close!==null?(s.volume>s.close?'#f85149':s.volume<s.close?'#3fb950':'var(--text-primary)'):'var(--text-primary)')+'">'+(s.volume!==null?s.volume.toLocaleString():'--')+'</span>'
         +(s.news?'<span class="card-news" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">📰 '+s.news+'</span>':'')
         +'<a class="card-cnyes" style="margin-left:auto" href="https://www.cmoney.tw/forum/stock/'+s.code+'" target="_blank" onclick="event.stopPropagation()">CM</a>'
-        +(function(){var p=s.volume!==null?s.volume:'';var pc=s.pct!==null?(s.pct>0?'+':'')+s.pct.toFixed(2)+'%':'';var eps=s.eps!==null?s.eps.toFixed(2):'--';var rs=s.rs!==null?s.rs.toFixed(1):'--';var txt=s.code+' '+s.name+' '+p+'('+pc+') RS'+rs+' EPS'+eps;var url='https://social-plugins.line.me/lineit/share?url='+encodeURIComponent('https://www.cmoney.tw/forum/stock/'+s.code)+'&text='+encodeURIComponent(txt);return '<a class="card-line" href="'+url+'" target="_blank" onclick="event.stopPropagation()">LINE</a>';})()
         +'<button class="card-line" style="background:#1f6feb22;border-color:#58a6ff;color:#58a6ff;cursor:pointer;" onclick="event.stopPropagation();openValuationTool(\''+s.code+'\')">🎯評估</button>'
       +'</div>'
       +'<div class="card-price" style="margin-bottom:6px">'
@@ -2668,6 +2673,70 @@ function cancelLongPress() {
 
 var _screenshotModeOn = false;
 
+// ── 截圖模式：匯出個股報告圖片 ──
+// 用 html2canvas（第一次用到才從 jsdelivr 載入）把卡片畫成圖，再加上標題列與日期、底部免責聲明
+var _h2cLoading = null;
+function _loadHtml2Canvas(){
+  if(window.html2canvas) return Promise.resolve();
+  if(_h2cLoading) return _h2cLoading;
+  _h2cLoading = new Promise(function(resolve, reject){
+    var sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+    sc.onload = function(){ resolve(); };
+    sc.onerror = function(){ _h2cLoading = null; reject(new Error('圖片元件載入失敗，請確認網路')); };
+    document.head.appendChild(sc);
+  });
+  return _h2cLoading;
+}
+function exportCardReport(cardEl, btn){
+  if(!cardEl) return;
+  var oldTxt = btn ? btn.textContent : '';
+  if(btn){ btn.textContent = '⏳ 產生中...'; btn.style.pointerEvents = 'none'; }
+  var done = function(){ if(btn){ btn.textContent = oldTxt; btn.style.pointerEvents = ''; } };
+  var cs = getComputedStyle(document.documentElement);
+  var bgPage = (cs.getPropertyValue('--bg-page')||'').trim() || '#0d1117';
+  var txtMain = (cs.getPropertyValue('--text-primary')||'').trim() || '#e6edf3';
+  var txtDim = (cs.getPropertyValue('--text-secondary')||'').trim() || '#8b949e';
+  var borderC = (cs.getPropertyValue('--border')||'').trim() || '#30363d';
+  _loadHtml2Canvas().then(function(){
+    return window.html2canvas(cardEl, {backgroundColor: bgPage, scale: 2, useCORS: true, logging: false,
+      ignoreElements: function(n){ return n.classList && (n.classList.contains('card-cam') || n.classList.contains('yf-close')); }});
+  }).then(function(cardCv){
+    var S = 2, pad = 16*S, headH = 54*S, footH = 30*S;
+    var W = cardCv.width + pad*2, H = headH + cardCv.height + footH + pad;
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = bgPage; ctx.fillRect(0,0,W,H);
+    var code = cardEl.getAttribute('data-code') || '';
+    var nameEl = cardEl.querySelector('.card-name');
+    var name = nameEl ? nameEl.textContent.trim() : '';
+    var now = new Date(), p2 = function(v){ return String(v).padStart(2,'0'); };
+    var dt = now.getFullYear()+'/'+p2(now.getMonth()+1)+'/'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
+    // 標題列
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#58a6ff'; ctx.font = 'bold '+(20*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
+    ctx.fillText('📈 個股報告', pad, headH/2);
+    var tw = ctx.measureText('📈 個股報告').width;
+    ctx.fillStyle = txtMain; ctx.font = 'bold '+(18*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
+    ctx.fillText('　'+code+(name && name.indexOf(code)<0 ? ' '+name : ''), pad+tw, headH/2);
+    ctx.fillStyle = txtDim; ctx.font = (13*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
+    ctx.textAlign = 'right'; ctx.fillText(dt, W-pad, headH/2); ctx.textAlign = 'left';
+    ctx.strokeStyle = borderC; ctx.lineWidth = S;
+    ctx.beginPath(); ctx.moveTo(pad, headH-4*S); ctx.lineTo(W-pad, headH-4*S); ctx.stroke();
+    // 卡片本體
+    ctx.drawImage(cardCv, pad, headH);
+    // 底部
+    ctx.fillStyle = txtDim; ctx.font = (11*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
+    ctx.fillText('台股選股平台　｜　資料僅供參考，非投資建議', pad, headH + cardCv.height + footH/2 + 4*S);
+    var ymd = now.getFullYear()+p2(now.getMonth()+1)+p2(now.getDate());
+    done();
+    _showImagePreview(cv, '個股報告_'+code+(name?'_'+name.replace(/[^\w\u4e00-\u9fff-]/g,''):'')+'_'+ymd+'.png', code+' '+name);
+  }).catch(function(e){
+    done();
+    toast('❌ 匯出失敗：'+((e&&e.message)||'未知錯誤'),'#da3633');
+  });
+}
+
 function cardScreenshot(e, el) {
   e.preventDefault(); e.stopPropagation();
   if (_screenshotModeOn) return; // 已經在截圖模式了，忽略重複觸發，避免疊層
@@ -2718,8 +2787,17 @@ function cardScreenshot(e, el) {
   var tip = document.createElement('div');
   tip.style.cssText = 'position:fixed;left:14px;bottom:14px;background:#238636;color:#fff;font-size:13px;font-weight:700;width:180px;height:36px;padding:0 12px;border-radius:20px;z-index:9999;font-family:sans-serif;white-space:nowrap;box-shadow:0 2px 10px #0006;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis';
   tip.textContent = '📸 截圖模式　按此離開';
+  // 右下角：匯出報告圖片（把這張卡片連同展開的K線，加上標題與日期，做成一張圖）
+  var expBtn = document.createElement('div');
+  expBtn.style.cssText = 'position:fixed;right:14px;bottom:14px;background:#8957e5;color:#fff;font-size:13px;font-weight:700;width:180px;height:36px;padding:0 12px;overflow:hidden;border-radius:20px;z-index:9999;font-family:sans-serif;white-space:nowrap;box-shadow:0 2px 10px #0006;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;';
+  expBtn.textContent = '🖼️ 匯出報告圖片';
+  // 從大戶籌碼／營收等報表點進來時，右下角已經有「返回OO」浮動鈕，匯出鈕改疊在它上方，避免擠在一起
+  if (reportFabHadCustomBottom) expBtn.style.bottom = '60px';
+  expBtn.onclick = function(){ exportCardReport(el, expBtn); };
+  document.body.appendChild(expBtn);
   tip.onclick = function() {
     _screenshotModeOn = false;
+    if (expBtn.parentNode) expBtn.parentNode.removeChild(expBtn);
     hidden.forEach(function(item) { item.el.style.display = item.disp; });
     document.body.style.paddingTop = savedPadding;
     if (cardsEl2) cardsEl2.style.paddingBottom = savedCardsPadBottom;
@@ -3080,6 +3158,7 @@ function toggleKTrend(){
   try{ localStorage.setItem('twstock_ktrend', kTrendOn?'1':'0'); }catch(e){}
   document.querySelectorAll('.yf-trend').forEach(function(b){ b.classList.toggle('on', kTrendOn); });
   document.querySelectorAll('canvas[id^="kc-"]').forEach(function(c){ if(c._kdata) drawKChart(c, c._kdata); });
+  if(typeof _macroChartCache!=='undefined') MACRO_CHART_KEYS.forEach(function(k){ if(_macroChartCache[k]) _drawMacroChart(k); });
 }
 // 回傳 {upper:{i1,y1,i2,y2}, lower:{...}} 或缺項；座標用畫面上的K棒索引
 function _kTrendLines(show){
@@ -3128,12 +3207,13 @@ function _kTrendLines(show){
 }
 function _kTrendValAt(L, i){ return L.y1 + L.slope*(i-L.i1); }
 // 型態與突破判讀文字（回傳HTML）
-function _kTrendSummary(tl, show, isWeekly){
+function _kTrendSummary(tl, show, isWeekly, decOpt, flatOpt){
   if(!tl || (!tl.upper && !tl.lower)) return '';
   var n = show.length, last = n-1, c = show[last].c, unit = isWeekly ? '週' : '日';
   var ref = c || 1;
   var su = tl.upper ? tl.upper.slope/ref*100 : null, sl = tl.lower ? tl.lower.slope/ref*100 : null; // 每根K棒漲跌%
-  var flat = 0.05; // 每根小於0.05%視為走平
+  var flat = flatOpt || 0.05; // 每根小於0.05%視為走平
+  var fmt = function(v){ return v.toFixed(decOpt!==undefined ? decOpt : (v<10?2:1)); };
   var shape = '';
   if(su!==null && sl!==null){
     var uUp = su>flat, uDn = su<-flat, lUp = sl>flat, lDn = sl<-flat;
@@ -3150,12 +3230,12 @@ function _kTrendSummary(tl, show, isWeekly){
   var status = '';
   if(tl.upper){
     var uv = _kTrendValAt(tl.upper, last);
-    parts.push('壓力 '+uv.toFixed(uv<10?2:1)+'<span style="color:var(--text-dim)">（斜率 '+(su>=0?'+':'')+su.toFixed(2)+'%/'+unit+'）</span>');
+    parts.push('壓力 '+fmt(uv)+'<span style="color:var(--text-dim)">（斜率 '+(su>=0?'+':'')+su.toFixed(2)+'%/'+unit+'）</span>');
     if(c > uv) status = '<b style="color:#f85149">▲ 突破壓力線</b>';
   }
   if(tl.lower){
     var lv = _kTrendValAt(tl.lower, last);
-    parts.push('支撐 '+lv.toFixed(lv<10?2:1)+'<span style="color:var(--text-dim)">（斜率 '+(sl>=0?'+':'')+sl.toFixed(2)+'%/'+unit+'）</span>');
+    parts.push('支撐 '+fmt(lv)+'<span style="color:var(--text-dim)">（斜率 '+(sl>=0?'+':'')+sl.toFixed(2)+'%/'+unit+'）</span>');
     if(c < lv) status = '<b style="color:#3fb950">▼ 跌破支撐線</b>';
   }
   if(status) parts.push(status);
@@ -4435,8 +4515,28 @@ function toggleFavorite(code, name, btnEl){
 function _favNum2(v){ if(v===null||v===undefined||v==='') return null; var n=parseFloat(v); return isNaN(n)?null:n; }
 function _favNormInfo(fv){
   return {addDate: fv.addDate||'', entry:_favNum2(fv.entry), target:_favNum2(fv.target), stop:_favNum2(fv.stop),
-          closeDate: fv.closeDate||'', closePrice:_favNum2(fv.closePrice)};
+          closeDate: fv.closeDate||'', closePrice:_favNum2(fv.closePrice), lots:_favNum2(fv.lots)};
 }
+// ── 模擬投資金額：每筆用「張數」換算（1張＝1000股），沒設過的舊紀錄當1張 ──
+// 費用照一般股票：手續費0.1425%（買賣各一次，最低20元，不算折讓）、賣出證交稅0.3%
+var FAV_FEE = 0.001425, FAV_TAX = 0.003;
+function _favLots(fi){ return fi && fi.lots>0 ? fi.lots : 1; }
+function _favFee(amt){ return amt>0 ? Math.max(20, Math.round(amt*FAV_FEE)) : 0; }
+// 回傳 {shares, cost(含買進手續費), value(扣賣出手續費及證交稅後可拿回), pnl, pct}
+function _favMoney(fi, price){
+  if(!fi || !fi.entry) return null;
+  var sh = Math.round(_favLots(fi)*1000);
+  var buy = fi.entry*sh, cost = buy + _favFee(buy);
+  if(!(price>0)) return {shares:sh, cost:cost, value:null, pnl:null, pct:null};
+  var sell = price*sh, value = sell - _favFee(sell) - Math.round(sell*FAV_TAX);
+  return {shares:sh, cost:cost, value:value, pnl:value-cost, pct:(value-cost)/cost*100};
+}
+function _favMoneyTxt(v, sign){
+  if(v===null || v===undefined || isNaN(v)) return '--';
+  var r = Math.round(v), a = Math.abs(r).toLocaleString();
+  return (sign ? (r>0?'+':r<0?'−':'') : (r<0?'−':'')) + '$' + a;
+}
+function _favLotsTxt(l){ return (Math.round(l*1000)%1000===0) ? (l+' 張') : (Math.round(l*1000).toLocaleString()+' 股'); }
 function _favTodayStr(){ return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10); }
 // 目前價格：今天選股Excel的成交價 → RS檔成交價 → K線最後一根收盤
 function _favCurPrice(code, lastClose){
@@ -4492,6 +4592,7 @@ function _openFavTrade(code, name, mode, btnEl){
   document.getElementById('fav-trade-entry').value = r2(entry);
   document.getElementById('fav-trade-target').value = r2(mode==='edit' && fi.target ? fi.target : (entry ? entry*1.2 : null));
   document.getElementById('fav-trade-stop').value = r2(mode==='edit' && fi.stop ? fi.stop : (entry ? entry*0.9 : null));
+  document.getElementById('fav-trade-lots').value = (mode==='edit' && fi.lots>0) ? fi.lots : 1;
   // 新設定時目標／停損跟著進場價走；調整既有的就視為已手動設定過
   _favTradeTouched = {target: !!(mode==='edit' && fi.target), stop: !!(mode==='edit' && fi.stop), entry: !!fi.entry};
   var dEl = document.getElementById('fav-trade-date');
@@ -4516,8 +4617,12 @@ function _favTradeClear(which){
   _favTradeTouched[which] = true;
   _favTradeHints();
 }
+function _favTradeLots(n){ document.getElementById('fav-trade-lots').value = n; _favTradeHints(); }
 function _favTradeHints(){
   var e = parseFloat(document.getElementById('fav-trade-entry').value);
+  var lt = parseFloat(document.getElementById('fav-trade-lots').value);
+  var lh = document.getElementById('fav-trade-lhint');
+  if(lh){ var mny = (e>0 && lt>0) ? _favMoney({entry:e, lots:lt}, null) : null; lh.textContent = mny ? '投入 '+_favMoneyTxt(mny.cost)+'（'+mny.shares.toLocaleString()+'股，含手續費）' : ''; }
   var tg = parseFloat(document.getElementById('fav-trade-target').value);
   var sp = parseFloat(document.getElementById('fav-trade-stop').value);
   var f = function(v){ return (v>0?'+':'')+v.toFixed(1)+'%'; };
@@ -4530,18 +4635,21 @@ function _favTradeSave(){
   var tg = parseFloat(document.getElementById('fav-trade-target').value);
   var sp = parseFloat(document.getElementById('fav-trade-stop').value);
   if(!(e>0)){ _favTradeErr('請輸入進場價'); return; }
+  var lots = parseFloat(document.getElementById('fav-trade-lots').value);
+  if(!(lots>0)){ _favTradeErr('請輸入張數（零股可輸入小數，例如 0.1＝100股）'); return; }
+  lots = Math.round(lots*1000)/1000;
   if(tg && tg<=e){ _favTradeErr('目標價（'+tg+'）要高於進場價（'+e+'）'); return; }
   if(sp && sp>=e){ _favTradeErr('停損價（'+sp+'）要低於進場價（'+e+'），請調整或按 -5% / -8% / -10%'); return; }
   _favTradeErr('');
   var dsel = document.getElementById('fav-trade-date').value || _favTodayStr();
   if(dsel > _favTodayStr()){ _favTradeErr('進場日期不能是未來'); return; }
-  var params = {code:c.code, name:c.name, entry:e, target:isNaN(tg)?'':tg, stop:isNaN(sp)?'':sp, addDate:dsel};
+  var params = {code:c.code, name:c.name, entry:e, target:isNaN(tg)?'':tg, stop:isNaN(sp)?'':sp, addDate:dsel, lots:lots};
   var old = favInfo[c.code];
   var wasFav = !!favMap[c.code];
   favMap[c.code] = c.name;
   favInfo[c.code] = {addDate: dsel,
                      entry:e, target:isNaN(tg)?null:tg, stop:isNaN(sp)?null:sp,
-                     closeDate: (old && c.mode==='edit') ? old.closeDate : '', closePrice: (old && c.mode==='edit') ? old.closePrice : null};
+                     closeDate: (old && c.mode==='edit') ? old.closeDate : '', closePrice: (old && c.mode==='edit') ? old.closePrice : null, lots:lots};
   if(c.btnEl) c.btnEl.textContent = '❤️';
   document.getElementById('fav-trade-modal').style.display = 'none';
   delete _favEvalCache[c.code];
@@ -4556,6 +4664,8 @@ function _favTradeSave(){
       else favInfo[c.code] = old;
       _favRefreshBoardIfOpen();
       toast(res && res.error==='old_backend' ? '❌ 沒有存到！GAS「選股平台備註」還沒部署新版本，請先部署' : '儲存失敗，請稍後再試','#da3633');
+    } else if(!res.lotsSaved && lots!==1){
+      toast('⚠️ 價格已存，但張數沒存到：GAS「選股平台備註」請部署新版本','#d29922');
     } else toast(wasFav ? '✅ 已更新' : '❤️ 已加入模擬交易','#238636');
   });
 }
@@ -4580,7 +4690,7 @@ function _favCancelTrade(code){
   var old = JSON.parse(JSON.stringify(fi));
   favInfo[code] = _favNormInfo({});
   delete _favEvalCache[code]; _renderFavBoard();
-  adminFetch('updateFavorite', {code:code, entry:'', target:'', stop:'', reopen:'1'}).then(function(res){
+  adminFetch('updateFavorite', {code:code, entry:'', target:'', stop:'', lots:'', reopen:'1'}).then(function(res){
     if(res && res.ok && !res.saved) res = null;
     if(!res || !res.ok){ favInfo[code] = old; _renderFavBoard(); toast('操作失敗（GAS 若還沒部署新版本，請先部署）','#da3633'); }
   });
@@ -4666,12 +4776,38 @@ function openFavBoard(){
   _hideReportReturnFab();
   if(typeof fbAuth!=='undefined' && !fbAuth.currentUser){ toast('請先登入才能使用我的最愛','#da3633'); return; }
   document.getElementById('fav-board-modal').style.display = 'flex';
+  var ft = document.getElementById('fav-refresh-txt'); if(ft && !_favManualRefreshing) ft.textContent = '';
   _renderFavBoard();
 }
 function closeFavBoard(){ document.getElementById('fav-board-modal').style.display = 'none'; }
 function _favRefreshBoardIfOpen(){ var m=document.getElementById('fav-board-modal'); if(m && m.style.display!=='none') _renderFavBoard(); }
 function _selectFavTab(k){ _favActiveTab = k; _renderFavBoard(); }
 var _favRenderSeq = 0;
+// 右上角 🔄：轉圈＋「更新中…」，抓完即時價、重算完才停，並顯示更新時間
+var _favManualRefreshing = false;
+function _favManualRefresh(){
+  if(_favManualRefreshing) return;
+  _favManualRefreshing = true;
+  var ico = document.getElementById('fav-refresh-ico'), txt = document.getElementById('fav-refresh-txt'), btn = document.getElementById('fav-refresh-btn');
+  if(ico) ico.style.animation = 'retrySpin 0.8s linear infinite';
+  if(txt){ txt.textContent = '更新中…'; txt.style.color = '#58a6ff'; }
+  if(btn) btn.style.cursor = 'wait';
+  _favEvalCache = {}; _favLiveCache = {};
+  var hasTrade = Object.keys(favMap).some(function(c){ return favInfo[c] && favInfo[c].entry; });
+  _renderFavBoard();
+  if(!hasTrade) _favManualRefreshDone(); // 沒有模擬交易就不用等即時價
+  setTimeout(function(){ if(_favManualRefreshing) _favManualRefreshDone(); }, 15000); // 保險：最多轉15秒
+}
+function _favManualRefreshDone(){
+  if(!_favManualRefreshing) return;
+  _favManualRefreshing = false;
+  var ico = document.getElementById('fav-refresh-ico'), txt = document.getElementById('fav-refresh-txt'), btn = document.getElementById('fav-refresh-btn');
+  if(ico) ico.style.animation = '';
+  if(btn) btn.style.cursor = 'pointer';
+  var d = new Date(), tm = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+  if(txt){ txt.textContent = '✓ '+tm+' 已更新'; txt.style.color = '#3fb950'; }
+  toast('✅ 模擬交易已更新（'+tm+'）','#238636');
+}
 function _renderFavBoard(){
   var all = Object.keys(favMap);
   var tradeCodes = all.filter(function(c){ return favInfo[c] && favInfo[c].entry && _favMatchQ(c); });
@@ -4681,6 +4817,7 @@ function _renderFavBoard(){
   var codes = tradeCodes;
   if(!codes.length){
     document.getElementById('fav-stats').innerHTML = '';
+    document.getElementById('fav-money').innerHTML = '';
     document.getElementById('fav-summary').innerHTML = '';
     listEl.innerHTML = _favSearchQ ? '<div style="padding:18px 12px;text-align:center;color:var(--text-secondary);font-size:13px;">模擬交易裡沒有符合「'+_favSearchQ+'」的股票</div>' : '<div style="padding:22px 12px;text-align:center;color:var(--text-secondary);font-size:13.5px;line-height:1.8;">還沒有模擬交易<br>在下方「我的最愛」按 📈 模擬交易，設定進場、目標、停損價就會出現在這裡</div>';
     return;
@@ -4705,6 +4842,33 @@ function _renderFavBoard(){
         +'<div style="font-size:20px;font-weight:800;color:'+d.color+';line-height:1.3;margin-top:2px;">'+(d.key==='全部'?winTxt:cnt[d.key])+'</div>'
         +'<div style="font-size:12px;color:'+d.color+';opacity:0.85;margin-top:3px;line-height:1.4;padding-top:3px;border-top:1px solid '+d.color+'33;">'+d.desc+'</div></div>';
     }).join('');
+    // 模擬投資金額總計（全部筆數，不分上面哪一區）
+    var mCost=0, mVal=0, mOk=true, uCost=0, uPnl=0, rCost=0, rPnl=0;
+    codes.forEach(function(c){
+      var ev = evs[c], m = _favMoney(favInfo[c], ev ? ev.cur : null); if(!m) return;
+      mCost += m.cost;
+      if(m.value===null){ mOk = false; return; }
+      mVal += m.value;
+      if(ev && ev.status==='closed'){ rCost += m.cost; rPnl += m.pnl; } else { uCost += m.cost; uPnl += m.pnl; }
+    });
+    var mPnl = mVal - mCost, mcol = function(v){ return v>0?'#f85149':v<0?'#3fb950':'var(--text-primary)'; };
+    var mPct = function(p, c){ return c ? ' <span style="font-size:12px;">('+(p>0?'+':'')+(p/c*100).toFixed(2)+'%)</span>' : ''; };
+    var mCell = function(lbl, val, col, sub){ return '<div style="background:var(--bg-panel);border:1px solid var(--border);border-radius:9px;padding:8px 6px;text-align:center;min-width:0;">'
+      +'<div style="font-size:12px;color:var(--text-secondary);">'+lbl+'</div>'
+      +'<div style="font-size:17px;font-weight:800;color:'+col+';margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+val+'</div>'
+      +(sub?'<div style="font-size:11.5px;color:var(--text-dim);margin-top:1px;">'+sub+'</div>':'')+'</div>'; };
+    document.getElementById('fav-money').innerHTML =
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">'
+        +mCell('💰 投資成本', _favMoneyTxt(mCost), 'var(--text-primary)', codes.length+' 筆')
+        +mCell('目前市值', mOk?_favMoneyTxt(mVal):'--', 'var(--text-primary)', '扣賣出費用後')
+        +mCell('總損益', mOk?_favMoneyTxt(mPnl,true):'--', mOk?mcol(mPnl):'var(--text-primary)', mOk&&mCost?'<b style="color:'+mcol(mPnl)+'">'+(mPnl>0?'+':'')+(mPnl/mCost*100).toFixed(2)+'%</b>':'')
+      +'</div>'
+      +'<div style="font-size:12.5px;color:var(--text-secondary);margin-top:5px;line-height:1.6;">'
+        +(uCost?'未實現（持有中）<b style="color:'+mcol(uPnl)+'">'+_favMoneyTxt(uPnl,true)+'</b>'+mPct(uPnl,uCost):'')
+        +(uCost&&rCost?'　':'')
+        +(rCost?'已實現（已結束）<b style="color:'+mcol(rPnl)+'">'+_favMoneyTxt(rPnl,true)+'</b>'+mPct(rPnl,rCost):'')
+        +'<div style="font-size:11.5px;color:var(--text-dim);">金額依每筆張數（1張＝1000股）計算，已扣買賣手續費0.1425%（最低20元、未計折讓）及證交稅0.3%</div>'
+      +'</div>';
     var resolved = cnt['看對']+cnt['看錯'];
     var pc = function(v){ return '<b style="color:'+(v>0?'#f85149':v<0?'#3fb950':'var(--text-primary)')+'">'+(v>0?'+':'')+v.toFixed(2)+'%</b>'; };
     document.getElementById('fav-summary').innerHTML =
@@ -4716,6 +4880,7 @@ function _renderFavBoard(){
     rows.sort(function(a,b){ var ra=evs[a]&&evs[a].ret, rb=evs[b]&&evs[b].ret; return (rb===null||rb===undefined?-1e9:rb)-(ra===null||ra===undefined?-1e9:ra); });
     listEl.innerHTML = rows.length ? rows.map(function(c){ return _favRowHtml(c, evs[c]); }).join('')
       : '<div style="padding:22px 12px;text-align:center;color:var(--text-secondary);font-size:13px;">這一區目前沒有股票</div>';
+    if(_favManualRefreshing) _favManualRefreshDone();
   };
   codes.forEach(function(c){ _favEvaluate(c, function(ev){ evs[c] = ev; if(--pending===0) done(); }); });
 }
@@ -4783,6 +4948,9 @@ function _favRowHtml(code, ev){
   if(fi.entry){
     info = '<span>進場 <b style="color:var(--text-primary)">'+f2(fi.entry)+'</b>'+(fi.addDate?' <span style="color:var(--text-dim)">('+md(fi.addDate)+')</span>':'')+'</span>'
       +'<span>'+(st==='open'?(ev&&ev.live?'<span style="background:#1f6feb33;border:1px solid #58a6ff55;border-radius:4px;padding:0 5px;font-size:11px;color:#58a6ff;">📡 即時 '+ev.live+'</span> ':'現價'):'出場')+' <b style="color:var(--text-primary)">'+f2(ev?ev.cur:null)+'</b>'+(ev&&ev.date?' <span style="color:var(--text-dim)">('+md(ev.date)+')</span>':'')+'</span>'
+      +(function(){ var m = _favMoney(fi, ev?ev.cur:null); if(!m) return '';
+          return '<span>'+_favLotsTxt(_favLots(fi))+'・成本 <b style="color:var(--text-primary)">'+_favMoneyTxt(m.cost)+'</b></span>'
+            +(m.pnl!==null?'<span>損益 <b style="color:'+(m.pnl>0?'#f85149':m.pnl<0?'#3fb950':'var(--text-primary)')+'">'+_favMoneyTxt(m.pnl,true)+'</b></span>':''); })()
       +(ev&&ev.days!==null&&ev.days!==undefined?'<span>'+(st==='open'?'持有 ':'歷時 ')+ev.days+' 天</span>':'')
       +(st==='open'&&vd&&ev.hitDate?'<span style="color:'+(vd==='win'?'#f85149':'#3fb950')+'">'+md(ev.hitDate)+' '+(vd==='win'?'碰到目標價':'碰到停損價')+'</span>':'');
   }
@@ -5508,7 +5676,10 @@ function shareFilteredImage(){
 function _showShareImage(data, label){
   var cv = _buildShareCanvas(data, label);
   var d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-  var fname = '選股_'+label+'_'+ymd+'.png';
+  _showImagePreview(cv, '選股_'+label+'_'+ymd+'.png', label);
+}
+// 圖片預覽視窗（複製／分享／下載）：選股清單分享圖、個股報告圖共用
+function _showImagePreview(cv, fname, label){
   cv.toBlob(function(blob){
     if(!blob){ toast('❌ 圖片產生失敗','#da3633'); return; }
     var url = URL.createObjectURL(blob);
@@ -7867,19 +8038,26 @@ function fetchMacroBoard(force){
     });
 }
 // ── 市場參考看板的技術分析圖（美元指數、台幣匯率、VIX）：日K＋MA20/MA60＋布林通道＋KD，下方自動判讀型態 ──
-// 資料來源：備註GAS的 action=macroChart（代理 Yahoo Finance 近一年日K，快取15分鐘）
+// 資料來源：備註GAS的 action=macroChart（代理 Yahoo Finance 近一年日K，快取15分鐘）；畫面顯示3個月，可左右拖曳＋自動趨勢線
 var MACRO_CHART_KEYS = ['dxy','twd','vix'];
-var MACRO_CHART_SHOW = 120; // 畫面上顯示最近120根（約半年），前面的資料拿來算均線
+var MACRO_CHART_SHOW = 63; // 畫面上顯示約3個月（63根日K），前面的資料拿來算均線，也可以左右拖曳往前看
 var _macroChartCache = {};  // key -> {t:抓取時間, bars:[[日期,開,高,低,收],...]}
 var _macroChartLayout = {}; // key -> 繪圖座標，給手指/滑鼠查看某一天用
+var _macroChartOffset = {}; // key -> 往左偏移的K棒數（0=最新）
+var MACRO_TREND_FLAT = {dxy:0.02, twd:0.015, vix:0.15}; // 趨勢線每根斜率小於此%視為走平（三者波動大小差很多）
 function _macroChartBlockHtml(k){
   return '<div style="margin-top:10px;">'
     +'<div id="macro-chart-info-'+k+'" style="font-size:11.5px;color:var(--text-secondary);min-height:16px;margin-bottom:4px;font-family:monospace;"></div>'
-    +'<canvas id="macro-chart-'+k+'" style="display:block;width:100%;height:250px;touch-action:pan-y;cursor:crosshair;"></canvas>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--text-secondary);margin-top:4px;">'
+    +'<canvas id="macro-chart-'+k+'" style="display:block;width:100%;height:250px;touch-action:pan-y;cursor:grab;"></canvas>'
+    +'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:11px;color:var(--text-secondary);margin-top:4px;">'
       +'<span><b style="color:#d29922">━</b> MA20(月線)</span><span><b style="color:#a371f7">━</b> MA60(季線)</span>'
-      +'<span><b style="color:#58a6ff">┅</b> 布林通道</span><span>下方：KD(9) <b style="color:#58a6ff">K</b> / <b style="color:#d29922">D</b></span>'
+      +'<span><b style="color:#58a6ff">┅</b> 布林通道</span><span><b style="color:#39c5cf">━</b> 趨勢線</span><span>下方：KD(9) <b style="color:#58a6ff">K</b> / <b style="color:#d29922">D</b></span>'
+      +'<span style="margin-left:auto;display:flex;gap:6px;">'
+        +'<button id="macro-latest-'+k+'" class="yf-trend" style="display:none;" onclick="event.stopPropagation();_macroChartOffset[\''+k+'\']=0;_drawMacroChart(\''+k+'\')">⏩ 回最新</button>'
+        +'<button class="yf-trend'+(kTrendOn?' on':'')+'" onclick="event.stopPropagation();toggleKTrend()" title="自動畫出壓力線／支撐線">趨勢線</button>'
+      +'</span>'
     +'</div>'
+    +'<div id="macro-trend-'+k+'" style="display:none;font-size:13px;color:var(--text-secondary);line-height:1.6;margin-top:6px;"></div>'
     +'<div id="macro-ta-'+k+'" style="font-size:13.5px;color:var(--text-primary);line-height:1.8;margin-top:8px;padding:10px;background:var(--bg-page);border:1px solid var(--border);border-radius:8px;">載入技術線圖中...</div>'
   +'</div>';
 }
@@ -7937,7 +8115,13 @@ function _drawMacroChart(k, hoverIdx){
   var canvas = document.getElementById('macro-chart-'+k);
   if(!c || !canvas) return;
   var bars = c.bars, ind = _mcIndicators(bars);
-  var n = bars.length, s0 = Math.max(0, n-MACRO_CHART_SHOW), cnt = n-s0;
+  var n = bars.length;
+  // 可左右拖曳：off＝往左偏移幾根，畫面範圍是 s0 ~ e-1
+  var off = Math.max(0, Math.min(_macroChartOffset[k]||0, Math.max(0, n-MACRO_CHART_SHOW)));
+  _macroChartOffset[k] = off;
+  var e = n-off, s0 = Math.max(0, e-MACRO_CHART_SHOW), cnt = e-s0;
+  var latestBtn = document.getElementById('macro-latest-'+k);
+  if(latestBtn) latestBtn.style.display = off>0 ? '' : 'none';
   var dpr = window.devicePixelRatio||1;
   var W = canvas.clientWidth || 340, Hh = 250;
   canvas.width = W*dpr; canvas.height = Hh*dpr;
@@ -7950,7 +8134,7 @@ function _drawMacroChart(k, hoverIdx){
   var X = function(i){ return padL + (i-s0+0.5)*step; };
   // 價格區的上下範圍（含布林通道）
   var hi=-Infinity, lo=Infinity;
-  for(var i=s0;i<n;i++){
+  for(var i=s0;i<e;i++){
     hi = Math.max(hi, ind.H[i], ind.up[i]===null?-Infinity:ind.up[i]);
     lo = Math.min(lo, ind.L[i], ind.lo[i]===null?Infinity:ind.lo[i]);
   }
@@ -7959,7 +8143,7 @@ function _drawMacroChart(k, hoverIdx){
   var dec = k==='twd' ? 3 : 2;
   // 格線與右側刻度
   ctx.font = '10px sans-serif'; ctx.textBaseline = 'middle';
-  var lastY = Y(ind.C[n-1]);
+  var lastY = Y(ind.C[e-1]);
   for(var g=0; g<=4; g++){
     var gv = lo + (hi-lo)*g/4, gy = Y(gv);
     ctx.strokeStyle = gridC; ctx.lineWidth = 0.5; ctx.setLineDash([]);
@@ -7983,19 +8167,42 @@ function _drawMacroChart(k, hoverIdx){
   }
   // 布林通道
   ctx.beginPath(); var started=false;
-  for(var i=s0;i<n;i++){ if(ind.up[i]===null) continue; if(!started){ctx.moveTo(X(i),Y(ind.up[i]));started=true;} else ctx.lineTo(X(i),Y(ind.up[i])); }
-  for(var i=n-1;i>=s0;i--){ if(ind.lo[i]===null) continue; ctx.lineTo(X(i),Y(ind.lo[i])); }
+  for(var i=s0;i<e;i++){ if(ind.up[i]===null) continue; if(!started){ctx.moveTo(X(i),Y(ind.up[i]));started=true;} else ctx.lineTo(X(i),Y(ind.up[i])); }
+  for(var i=e-1;i>=s0;i--){ if(ind.lo[i]===null) continue; ctx.lineTo(X(i),Y(ind.lo[i])); }
   ctx.closePath(); ctx.fillStyle = 'rgba(88,166,255,0.08)'; ctx.fill();
   var line = function(arr, color, width, dash){
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash||[]);
     ctx.beginPath(); var st=false;
-    for(var i=s0;i<n;i++){ if(arr[i]===null) continue; if(!st){ctx.moveTo(X(i),Y(arr[i]));st=true;} else ctx.lineTo(X(i),Y(arr[i])); }
+    for(var i=s0;i<e;i++){ if(arr[i]===null) continue; if(!st){ctx.moveTo(X(i),Y(arr[i]));st=true;} else ctx.lineTo(X(i),Y(arr[i])); }
     ctx.stroke(); ctx.setLineDash([]);
   };
   line(ind.up,'rgba(88,166,255,0.6)',1,[3,3]); line(ind.lo,'rgba(88,166,255,0.6)',1,[3,3]);
+  // 自動趨勢線（跟個股卡片同一套：壓力線＝上緣、支撐線＝下緣，延伸到最右邊）
+  var trendHtml = '';
+  if(kTrendOn){
+    var show = [];
+    for(var i=s0;i<e;i++) show.push({h:bars[i][2], l:bars[i][3], c:bars[i][4]});
+    var tl = _kTrendLines(show);
+    if(tl){
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, pTop, plotW, pH); ctx.clip();
+      [tl.upper, tl.lower].forEach(function(L){
+        if(!L) return;
+        var iEnd = cnt-1+0.5;
+        ctx.strokeStyle = '#39c5cf'; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.95;
+        ctx.beginPath(); ctx.moveTo(X(s0+L.i1), Y(L.y1)); ctx.lineTo(X(s0+iEnd), Y(_kTrendValAt(L, iEnd))); ctx.stroke();
+        ctx.fillStyle = '#39c5cf';
+        [[L.i1,L.y1],[L.i2,L.y2]].forEach(function(pt){ ctx.beginPath(); ctx.arc(X(s0+pt[0]), Y(pt[1]), 2.8, 0, Math.PI*2); ctx.fill(); });
+      });
+      ctx.restore();
+      trendHtml = _kTrendSummary(tl, show, false, dec, MACRO_TREND_FLAT[k]);
+    }
+  }
+  var trendEl = document.getElementById('macro-trend-'+k);
+  if(trendEl){ trendEl.innerHTML = trendHtml; trendEl.style.display = trendHtml ? 'block' : 'none'; }
   // K棒（台股慣例：收紅漲、收綠跌）
   var bw = Math.max(1, Math.min(8, step*0.65));
-  for(var i=s0;i<n;i++){
+  for(var i=s0;i<e;i++){
     var b = bars[i], col = b[4]>=b[1] ? '#f85149' : '#3fb950', x = X(i);
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x,Y(b[2])); ctx.lineTo(x,Y(b[3])); ctx.stroke();
@@ -8003,13 +8210,17 @@ function _drawMacroChart(k, hoverIdx){
     ctx.fillRect(x-bw/2, y1, bw, Math.max(1,y2-y1));
   }
   line(ind.ma20,'#d29922',1.4); line(ind.ma60,'#a371f7',1.4);
-  // 最新收盤價標籤
-  var last = ind.C[n-1], ly = Y(last);
-  ctx.fillStyle = '#1f6feb'; ctx.fillRect(padL+plotW+1, ly-8, padR-2, 16);
+  // 畫面最右邊那根的收盤價標籤（往前拖時改成灰色，提醒不是最新價）
+  var last = ind.C[e-1], ly = Y(last);
+  ctx.fillStyle = off>0 ? '#6e7681' : '#1f6feb'; ctx.fillRect(padL+plotW+1, ly-8, padR-2, 16);
   ctx.fillStyle = '#fff'; ctx.fillText(last.toFixed(dec), padL+plotW+4, ly);
+  if(off>0){
+    ctx.fillStyle = '#d29922'; ctx.textBaseline = 'top';
+    ctx.fillText('◀ 已往前 '+off+' 天', padL+4, pTop+2);
+  }
   // 日期
   ctx.fillStyle = dimC; ctx.textBaseline = 'top';
-  [s0, s0+Math.floor(cnt/2), n-1].forEach(function(i, idx){
+  [s0, s0+Math.floor(cnt/2), e-1].forEach(function(i, idx){
     var txt = bars[i][0].slice(5).replace('-','/'), tw = ctx.measureText(txt).width;
     var tx = idx===0 ? padL : idx===2 ? padL+plotW-tw : X(i)-tw/2;
     ctx.fillText(txt, tx, pTop+pH+3);
@@ -8024,34 +8235,65 @@ function _drawMacroChart(k, hoverIdx){
   });
   var kline = function(arr,color){
     ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath();
-    for(var i=s0;i<n;i++){ if(i===s0) ctx.moveTo(X(i),KY(arr[i])); else ctx.lineTo(X(i),KY(arr[i])); }
+    for(var i=s0;i<e;i++){ if(i===s0) ctx.moveTo(X(i),KY(arr[i])); else ctx.lineTo(X(i),KY(arr[i])); }
     ctx.stroke();
   };
   kline(ind.K,'#58a6ff'); kline(ind.D,'#d29922');
   // 查看某一天的十字線
-  var hi2 = (hoverIdx!==undefined && hoverIdx!==null) ? hoverIdx : null;
+  var hi2 = (hoverIdx!==undefined && hoverIdx!==null && hoverIdx>=s0 && hoverIdx<e) ? hoverIdx : null;
   if(hi2!==null){
     ctx.strokeStyle = dimC; ctx.lineWidth = 0.8; ctx.setLineDash([3,3]);
     ctx.beginPath(); ctx.moveTo(X(hi2),pTop); ctx.lineTo(X(hi2),Hh-4); ctx.stroke(); ctx.setLineDash([]);
   }
-  _macroChartLayout[k] = {s0:s0, n:n, padL:padL, step:step};
-  _macroChartInfo(k, hi2===null ? n-1 : hi2, ind);
+  _macroChartLayout[k] = {s0:s0, e:e, padL:padL, step:step};
+  _macroChartInfo(k, hi2===null ? e-1 : hi2, ind);
   if(!canvas.dataset.bound){
     canvas.dataset.bound = '1';
-    var onMove = function(ev){
-      var lay = _macroChartLayout[k]; if(!lay) return;
-      var rect = canvas.getBoundingClientRect();
-      var cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left;
+    // 拖曳：往右拖＝看更早（跟個股卡片一樣）；滑鼠沒按住時移動＝查看當天數值；手指點一下＝查看當天數值
+    var drag = {x:null, y:null, off:0, intent:null};
+    var idxAt = function(clientX){
+      var lay = _macroChartLayout[k]; if(!lay) return null;
+      var cx = clientX - canvas.getBoundingClientRect().left;
       var idx = Math.floor((cx-lay.padL)/lay.step) + lay.s0;
-      idx = Math.max(lay.s0, Math.min(lay.n-1, idx));
-      _drawMacroChart(k, idx);
+      return Math.max(lay.s0, Math.min(lay.e-1, idx));
     };
-    canvas.addEventListener('mousemove', onMove);
-    canvas.addEventListener('touchstart', onMove, {passive:true});
-    canvas.addEventListener('touchmove', onMove, {passive:true});
-    canvas.addEventListener('mouseleave', function(){ _drawMacroChart(k); });
+    var panTo = function(clientX){
+      var lay = _macroChartLayout[k]; if(!lay || drag.x===null) return;
+      _macroChartOffset[k] = drag.off + Math.round((clientX-drag.x)/lay.step);
+      _drawMacroChart(k);
+    };
+    canvas.addEventListener('mousedown', function(ev){
+      drag.x = ev.clientX; drag.off = _macroChartOffset[k]||0; canvas.style.cursor = 'grabbing';
+    });
+    canvas.addEventListener('mousemove', function(ev){
+      if(ev.buttons && drag.x!==null){ panTo(ev.clientX); return; }
+      _drawMacroChart(k, idxAt(ev.clientX));
+    });
+    var mouseEnd = function(){ drag.x = null; canvas.style.cursor = 'grab'; };
+    canvas.addEventListener('mouseup', mouseEnd);
+    canvas.addEventListener('mouseleave', function(){ mouseEnd(); _drawMacroChart(k); });
+    canvas.addEventListener('touchstart', function(ev){
+      drag.x = ev.touches[0].clientX; drag.y = ev.touches[0].clientY;
+      drag.off = _macroChartOffset[k]||0; drag.intent = null;
+    }, {passive:true});
+    canvas.addEventListener('touchmove', function(ev){
+      if(drag.x===null) return;
+      var x = ev.touches[0].clientX, y = ev.touches[0].clientY;
+      if(drag.intent===null){
+        var adx = Math.abs(x-drag.x), ady = Math.abs(y-drag.y);
+        if(adx>6 || ady>6) drag.intent = adx>ady ? 'h' : 'v';
+      }
+      if(drag.intent!=='h') return; // 上下滑：讓頁面正常捲動
+      ev.preventDefault();
+      panTo(x);
+    }, {passive:false});
+    canvas.addEventListener('touchcancel', function(){ drag.x = null; drag.intent = null; });
+    canvas.addEventListener('touchend', function(){
+      if(drag.intent===null && drag.x!==null) _drawMacroChart(k, idxAt(drag.x)); // 點一下：顯示當天數值
+      drag.x = null; drag.intent = null;
+    });
   }
-  if(hi2===null) _macroTaRender(k, ind);
+  if(hi2===null && off===0) _macroTaRender(k, ind);
 }
 function _macroChartInfo(k, i, ind){
   var el = document.getElementById('macro-chart-info-'+k);
@@ -8129,7 +8371,7 @@ function _macroTaRender(k, ind){
       return '<div style="display:flex;gap:8px;"><span style="flex-shrink:0;color:var(--text-secondary);width:34px;">'+r[0]+'</span><span>'+r[1]+'</span></div>';
     }).join('')
     +'<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);">'+meaning.join('')+'</div>'
-    +'<div style="font-size:11px;color:var(--text-dim);margin-top:4px;">資料：Yahoo Finance 日K（'+_macroChartCache[k].bars[n-1][0]+'）。依技術指標自動判讀，僅供參考，非投資建議。手指按住圖表可查看每一天的數值。</div>';
+    +'<div style="font-size:11px;color:var(--text-dim);margin-top:4px;">資料：Yahoo Finance 日K（'+_macroChartCache[k].bars[n-1][0]+'）。依技術指標自動判讀，僅供參考，非投資建議。左右拖曳圖表可往前看，點一下或滑鼠移過去可查看當天數值。</div>';
 }
 function openMarginReport(){
   // 融資維持率是XQ原始資料，只給管理者
