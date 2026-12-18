@@ -2688,8 +2688,34 @@ function _loadHtml2Canvas(){
   });
   return _h2cLoading;
 }
+// 報告圖固定用手機寬度排版：卡片暫時縮成 390px（iPhone 寬），K線依新寬度用3倍解析度重畫，拍完再還原
+var REPORT_CSS_W = 390, REPORT_SCALE = 3;
+function _reportRedrawCharts(cardEl, hiDpr){
+  var realDpr = window.devicePixelRatio || 1;
+  if(hiDpr){ try{ Object.defineProperty(window, 'devicePixelRatio', {get:function(){ return hiDpr; }, configurable:true}); }catch(e){} }
+  try{
+    var dpr = window.devicePixelRatio || 1;
+    cardEl.querySelectorAll('canvas[id^="kc-"]').forEach(function(c){
+      if(!c._kdata || !c.parentElement) return;
+      var w = c.parentElement.offsetWidth || 360;
+      c.width = w*dpr; c.height = CHART_H*dpr; c.style.height = CHART_H+'px';
+      c.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+      drawKChart(c, c._kdata);
+    });
+  } finally {
+    if(hiDpr){ try{ delete window.devicePixelRatio; }catch(e){} }
+  }
+}
 function exportCardReport(cardEl, btn){
   if(!cardEl) return;
+  // 暫時改成手機寬度
+  var oldStyle = {w:cardEl.style.width, max:cardEl.style.maxWidth, min:cardEl.style.minWidth, flex:cardEl.style.flex};
+  var narrowed = false;
+  var restore = function(){
+    if(!narrowed) return; narrowed = false;
+    cardEl.style.width = oldStyle.w; cardEl.style.maxWidth = oldStyle.max; cardEl.style.minWidth = oldStyle.min; cardEl.style.flex = oldStyle.flex;
+    _reportRedrawCharts(cardEl, null);
+  };
   var oldTxt = btn ? btn.textContent : '';
   if(btn){ btn.textContent = '⏳ 產生中...'; btn.style.pointerEvents = 'none'; }
   var done = function(){ if(btn){ btn.textContent = oldTxt; btn.style.pointerEvents = ''; } };
@@ -2699,10 +2725,17 @@ function exportCardReport(cardEl, btn){
   var txtDim = (cs.getPropertyValue('--text-secondary')||'').trim() || '#8b949e';
   var borderC = (cs.getPropertyValue('--border')||'').trim() || '#30363d';
   _loadHtml2Canvas().then(function(){
-    return window.html2canvas(cardEl, {backgroundColor: bgPage, scale: 2, useCORS: true, logging: false,
+    cardEl.style.width = Math.min(cardEl.offsetWidth, REPORT_CSS_W)+'px';
+    cardEl.style.maxWidth = 'none'; cardEl.style.minWidth = '0'; cardEl.style.flex = 'none';
+    narrowed = true;
+    _reportRedrawCharts(cardEl, REPORT_SCALE);
+    return new Promise(function(r){ requestAnimationFrame(function(){ requestAnimationFrame(r); }); });
+  }).then(function(){
+    return window.html2canvas(cardEl, {backgroundColor: bgPage, scale: REPORT_SCALE, useCORS: true, logging: false,
       ignoreElements: function(n){ return n.classList && (n.classList.contains('card-cam') || n.classList.contains('yf-close')); }});
   }).then(function(cardCv){
-    var S = 2, pad = 16*S, headH = 54*S, footH = 30*S;
+    restore();
+    var S = REPORT_SCALE, pad = 8*S, headH = 44*S, footH = 26*S;
     var W = cardCv.width + pad*2, H = headH + cardCv.height + footH + pad;
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
@@ -2714,12 +2747,12 @@ function exportCardReport(cardEl, btn){
     var dt = now.getFullYear()+'/'+p2(now.getMonth()+1)+'/'+p2(now.getDate())+' '+p2(now.getHours())+':'+p2(now.getMinutes());
     // 標題列
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#58a6ff'; ctx.font = 'bold '+(20*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
+    ctx.fillStyle = '#58a6ff'; ctx.font = 'bold '+(17*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
     ctx.fillText('📈 個股報告', pad, headH/2);
     var tw = ctx.measureText('📈 個股報告').width;
-    ctx.fillStyle = txtMain; ctx.font = 'bold '+(18*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
+    ctx.fillStyle = txtMain; ctx.font = 'bold '+(16*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
     ctx.fillText('　'+code+(name && name.indexOf(code)<0 ? ' '+name : ''), pad+tw, headH/2);
-    ctx.fillStyle = txtDim; ctx.font = (13*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
+    ctx.fillStyle = txtDim; ctx.font = (11.5*S)+'px -apple-system,"Microsoft JhengHei",sans-serif';
     ctx.textAlign = 'right'; ctx.fillText(dt, W-pad, headH/2); ctx.textAlign = 'left';
     ctx.strokeStyle = borderC; ctx.lineWidth = S;
     ctx.beginPath(); ctx.moveTo(pad, headH-4*S); ctx.lineTo(W-pad, headH-4*S); ctx.stroke();
@@ -2732,6 +2765,7 @@ function exportCardReport(cardEl, btn){
     done();
     _showImagePreview(cv, '個股報告_'+code+(name?'_'+name.replace(/[^\w\u4e00-\u9fff-]/g,''):'')+'_'+ymd+'.png', code+' '+name);
   }).catch(function(e){
+    restore();
     done();
     toast('❌ 匯出失敗：'+((e&&e.message)||'未知錯誤'),'#da3633');
   });
