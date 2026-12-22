@@ -1544,7 +1544,7 @@ function adminRemoveUser(email){
 <!-- SORT BAR -->
 <div class="sbar" id="sbar">
   <button class="sbtn admin-only" id="vg-filter-btn" onclick="toggleVgFilter()" title="績優價值成長股：近4季EPS>3、本益比<30、現金殖利率>3%、累計營收年增>10%、現金配息率>70%（全市場都會找）">💎 績優價值</button>
-  <button class="sbtn" id="news-filter-btn" onclick="toggleNewsFilter()" title="只顯示 Excel「公司動態」欄有內容的個股（營收公告、自結獲利、法說會等）">📰 公司動態</button>
+  <button class="sbtn admin-only" id="news-filter-btn" onclick="toggleNewsFilter()" title="只顯示 Excel「公司動態」欄有內容的個股（營收公告、自結獲利、法說會等）">📰 公司動態</button>
   <button class="sbtn on" data-k="pct" onclick="setSrtToggle(this,'pct','漲跌幅 ↑','漲跌幅 ↓')">漲跌幅 ↑</button>
   <button class="sbtn" data-k="close" onclick="setSrtToggle(this,'close','股價高→低','股價低→高')">股價高→低</button>
   <button class="sbtn admin-only" data-k="rs" onclick="setSrtToggle(this,'rs','RS% ↑','RS% ↓')">RS% ↑</button>
@@ -2542,7 +2542,8 @@ function getFilt(){
   if(groupFilter) d=d.filter(function(s){return (groupMap[String(s.code)]||[]).indexOf(groupFilter)>=0;});
   if(conceptFilter) d=d.filter(function(s){return (conceptMap[String(s.code)]||[]).indexOf(conceptFilter)>=0;});
   // 📰 公司動態：只留 Excel「公司動態」欄有內容的個股，可與其他篩選疊加（交集）
-  if(newsFilterOn) d=d.filter(_hasNews);
+  // 公司動態是XQ Excel欄位，會員版資料沒有 → 會員端按鈕隱藏，篩選也不套用（避免全部被濾光）
+  if(newsFilterOn && document.body.classList.contains('is-admin')) d=d.filter(_hasNews);
   return d;
 }
 
