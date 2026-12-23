@@ -1162,7 +1162,7 @@ function adminRemoveUser(email){
       <div id="fav-list" style="background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:hidden;"></div>
       <div id="fav-watch-title" style="font-size:15px;font-weight:700;color:var(--text-primary);margin-top:8px;">❤️ 我的最愛</div>
       <div id="fav-watch-list" style="background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:10px;overflow-x:hidden;"></div>
-      <div style="font-size:11.5px;color:var(--text-dim);line-height:1.6;">說明：從進場日隔天的日K開始比對，最高價先碰到目標價＝看對、最低價先碰到停損價＝看錯（同一天兩個都碰到，保守算看錯）；判定後仍繼續持有，要出場請按「以現價結束」。價格資料來自 FinMind 日K（最多回溯半年），僅供練習驗證，非投資建議。</div>
+      <div style="font-size:11.5px;color:var(--text-dim);line-height:1.6;">說明：從進場日隔天的日K開始比對，收盤價先站上目標價＝看對、收盤價先跌破停損價＝看錯（盤中碰到又拉回不算；今天要等13:30收盤後才判定）；判定後仍繼續持有，要出場請按「以現價結束」。價格資料來自 FinMind 日K（最多回溯半年），僅供練習驗證，非投資建議。</div>
     </div>
   </div>
 </div>
@@ -4743,6 +4743,12 @@ function _favReopen(code){
 // 判定結果：{status:'unset'|'open'|'win'|'loss'|'closed', ret:%, date, cur, days}
 var _favEvalCache = {};
 function _favDays(a, b){ if(!a) return null; var d1=new Date(a+'T00:00:00'), d2=new Date((b||_favTodayStr())+'T00:00:00'); return Math.max(0, Math.round((d2-d1)/86400000)); }
+// 台股是否已收盤（台北時間平日13:30以後；週末整天算收盤）
+function _favMarketClosed(){
+  var t = new Date(Date.now() + 8*3600*1000); // 換成台北時間
+  var wd = t.getUTCDay(), mins = t.getUTCHours()*60 + t.getUTCMinutes();
+  return wd===0 || wd===6 || mins >= 13*60+30;
+}
 function _favEvaluate(code, cb){
   var fi = favInfo[code] || {};
   if(!fi.entry){ cb({status:'unset'}); return; }
@@ -4751,10 +4757,14 @@ function _favEvaluate(code, cb){
   fetchKData(code, 'D', function(data){
     // 碰到目標／停損只「判定看對看錯」，不會自動出場；要出場請按「以現價結束」
     var verdict = null, hitDate = '', last = data && data.length ? data[data.length-1].c : null;
+    // 判定用「收盤價」：收盤跌破停損＝看錯、收盤站上目標＝看對（盤中洗下去又拉回來不算）
+    var today = _favTodayStr(), mktClosed = _favMarketClosed(), hasTodayBar = false;
     (data||[]).forEach(function(b){
+      if(b.d === today) hasTodayBar = true;
       if(verdict || !fi.addDate || b.d <= fi.addDate) return; // 進場日隔天才開始比對
-      var hitStop = fi.stop && b.l <= fi.stop, hitTgt = fi.target && b.h >= fi.target;
-      if(hitStop){ verdict = 'loss'; hitDate = b.d; }       // 同一天兩個都碰到，保守算看錯
+      if(b.d === today && !mktClosed) return;                 // 今天還沒收盤，不判定
+      var hitStop = fi.stop && b.c <= fi.stop, hitTgt = fi.target && b.c >= fi.target;
+      if(hitStop){ verdict = 'loss'; hitDate = b.d; }
       else if(hitTgt){ verdict = 'win'; hitDate = b.d; }
     });
     var cur = _favCurPrice(code, last);
@@ -4767,10 +4777,10 @@ function _favEvaluate(code, cb){
     _favLivePrice(code).then(function(q){
       if(finished || !q) { finish(); return; }
       res.cur = q.price; res.ret = (q.price/fi.entry-1)*100; res.live = q.timeStr;
-      // 今天盤中的高低點也算進判定（還沒判定過才看）
-      if(!res.verdict && fi.addDate < _favTodayStr()){
-        if(fi.stop && q.low && q.low <= fi.stop){ res.verdict = 'loss'; res.hitDate = _favTodayStr(); }
-        else if(fi.target && q.high && q.high >= fi.target){ res.verdict = 'win'; res.hitDate = _favTodayStr(); }
+      // 今天已收盤（13:30後）而日K還沒有今天這根：即時價就是今天收盤價，拿來判定（還沒判定過才看）
+      if(!res.verdict && mktClosed && !hasTodayBar && fi.addDate < today){
+        if(fi.stop && q.price <= fi.stop){ res.verdict = 'loss'; res.hitDate = today; }
+        else if(fi.target && q.price >= fi.target){ res.verdict = 'win'; res.hitDate = today; }
       }
       finish();
     });
@@ -4910,7 +4920,7 @@ function _renderFavBoard(){
       '平均報酬 '+((nRes+nOpen)?pc((sumRes+sumOpen)/(nRes+nOpen)):'--')+'（共 '+codes.length+' 筆）'
       +(nRes?'　看對＋看錯平均 '+pc(sumRes/nRes):'')
       +(nOpen&&nRes?'　尚未判定平均 '+pc(sumOpen/nOpen):'')
-      +'<div style="font-size:11.5px;color:var(--text-dim);">報酬：持有中用現價、已結束用出場價計算；碰到目標／停損只判定看對看錯，不會自動出場</div>';
+      +'<div style="font-size:11.5px;color:var(--text-dim);">報酬：持有中用現價、已結束用出場價計算；收盤站上目標／跌破停損只判定看對看錯，不會自動出場</div>';
     var rows = codes.filter(function(c){ return _favActiveTab==='全部' || _favTabOf(evs[c])===_favActiveTab; });
     rows.sort(function(a,b){ var ra=evs[a]&&evs[a].ret, rb=evs[b]&&evs[b].ret; return (rb===null||rb===undefined?-1e9:rb)-(ra===null||ra===undefined?-1e9:ra); });
     listEl.innerHTML = rows.length ? rows.map(function(c){ return _favRowHtml(c, evs[c]); }).join('')
@@ -4987,7 +4997,7 @@ function _favRowHtml(code, ev){
           return '<span>'+_favLotsTxt(_favLots(fi))+'・成本 <b style="color:var(--text-primary)">'+_favMoneyTxt(m.cost)+'</b></span>'
             +(m.pnl!==null?'<span>損益 <b style="color:'+(m.pnl>0?'#f85149':m.pnl<0?'#3fb950':'var(--text-primary)')+'">'+_favMoneyTxt(m.pnl,true)+'</b></span>':''); })()
       +(ev&&ev.days!==null&&ev.days!==undefined?'<span>'+(st==='open'?'持有 ':'歷時 ')+ev.days+' 天</span>':'')
-      +(st==='open'&&vd&&ev.hitDate?'<span style="color:'+(vd==='win'?'#f85149':'#3fb950')+'">'+md(ev.hitDate)+' '+(vd==='win'?'碰到目標價':'碰到停損價')+'</span>':'');
+      +(st==='open'&&vd&&ev.hitDate?'<span style="color:'+(vd==='win'?'#f85149':'#3fb950')+'">'+md(ev.hitDate)+' '+(vd==='win'?'收盤站上目標價':'收盤跌破停損價')+'</span>':'');
   }
   var bar = '';
   if(st==='open' && fi.stop && fi.target && ev.cur){
