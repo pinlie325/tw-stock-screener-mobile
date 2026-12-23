@@ -1188,6 +1188,9 @@ function adminRemoveUser(email){
       <div><input id="fav-trade-stop" type="number" step="0.01" oninput="_favTradeTouched.stop=true;_favTradeHints()" style="background:var(--bg-page);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);padding:7px 9px;font-size:15px;width:100%;box-sizing:border-box;">
         <div style="display:flex;gap:6px;margin-top:5px;align-items:center;flex-wrap:wrap;"><span id="fav-trade-shint" style="font-size:12px;color:#3fb950;min-width:60px;"></span>
           <button class="yf-kbar" onclick="_favTradeQuick('stop',-5)">-5%</button><button class="yf-kbar" onclick="_favTradeQuick('stop',-8)">-8%</button><button class="yf-kbar" onclick="_favTradeQuick('stop',-10)">-10%</button><button class="yf-kbar" onclick="_favTradeQuick('stop',-15)">-15%</button><button class="yf-kbar" onclick="_favTradeQuick('stop',-20)">-20%</button><button class="yf-kbar" onclick="_favTradeClear('stop')" title="不設停損價：只看目標或手動結束">不設</button></div></div>
+      <span style="align-self:start;padding-top:7px;">買進看法</span>
+      <div><textarea id="fav-trade-memo" rows="3" maxlength="300" oninput="_favMemoCount()" placeholder="為什麼買？例如：站上月線、營收創新高、法說會利多、突破壓力線⋯" style="background:var(--bg-page);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);padding:7px 9px;font-size:14px;width:100%;box-sizing:border-box;resize:vertical;font-family:inherit;line-height:1.5;"></textarea>
+        <div id="fav-trade-mcount" style="font-size:11.5px;color:var(--text-dim);text-align:right;margin-top:2px;">0 / 300</div></div>
     </div>
     <div id="fav-trade-err" style="display:none;margin-top:12px;font-size:13px;color:#f85149;background:#f8514918;border:1px solid #f8514955;border-radius:6px;padding:6px 10px;"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
@@ -4550,7 +4553,7 @@ function toggleFavorite(code, name, btnEl){
 function _favNum2(v){ if(v===null||v===undefined||v==='') return null; var n=parseFloat(v); return isNaN(n)?null:n; }
 function _favNormInfo(fv){
   return {addDate: fv.addDate||'', entry:_favNum2(fv.entry), target:_favNum2(fv.target), stop:_favNum2(fv.stop),
-          closeDate: fv.closeDate||'', closePrice:_favNum2(fv.closePrice), lots:_favNum2(fv.lots)};
+          closeDate: fv.closeDate||'', closePrice:_favNum2(fv.closePrice), lots:_favNum2(fv.lots), memo: fv.memo ? String(fv.memo) : ''};
 }
 // ── 模擬投資金額：每筆用「張數」換算（1張＝1000股），沒設過的舊紀錄當1張 ──
 // 費用照一般股票：手續費0.1425%（買賣各一次，最低20元，不算折讓）、賣出證交稅0.3%
@@ -4628,6 +4631,8 @@ function _openFavTrade(code, name, mode, btnEl){
   document.getElementById('fav-trade-target').value = r2(mode==='edit' && fi.target ? fi.target : (entry ? entry*1.2 : null));
   document.getElementById('fav-trade-stop').value = r2(mode==='edit' && fi.stop ? fi.stop : (entry ? entry*0.9 : null));
   document.getElementById('fav-trade-lots').value = (mode==='edit' && fi.lots>0) ? fi.lots : 1;
+  document.getElementById('fav-trade-memo').value = fi.memo || '';
+  _favMemoCount();
   // 新設定時目標／停損跟著進場價走；調整既有的就視為已手動設定過
   _favTradeTouched = {target: !!(mode==='edit' && fi.target), stop: !!(mode==='edit' && fi.stop), entry: !!fi.entry};
   var dEl = document.getElementById('fav-trade-date');
@@ -4664,6 +4669,11 @@ function _favTradeHints(){
   document.getElementById('fav-trade-thint').textContent = (e&&tg) ? f((tg/e-1)*100) : '不設目標';
   document.getElementById('fav-trade-shint').textContent = (e&&sp) ? f((sp/e-1)*100) : '不設停損';
 }
+function _favEsc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function _favMemoCount(){
+  var m = document.getElementById('fav-trade-memo'), c = document.getElementById('fav-trade-mcount');
+  if(m && c) c.textContent = m.value.length+' / 300';
+}
 function _favTradeSave(){
   var c = _favTradeCtx; if(!c) return;
   var e = parseFloat(document.getElementById('fav-trade-entry').value);
@@ -4673,18 +4683,19 @@ function _favTradeSave(){
   var lots = parseFloat(document.getElementById('fav-trade-lots').value);
   if(!(lots>0)){ _favTradeErr('請輸入張數（零股可輸入小數，例如 0.1＝100股）'); return; }
   lots = Math.round(lots*1000)/1000;
+  var memo = (document.getElementById('fav-trade-memo').value || '').trim().slice(0,300);
   if(tg && tg<=e){ _favTradeErr('目標價（'+tg+'）要高於進場價（'+e+'）'); return; }
   if(sp && sp>=e){ _favTradeErr('停損價（'+sp+'）要低於進場價（'+e+'），請調整或按 -5% / -8% / -10%'); return; }
   _favTradeErr('');
   var dsel = document.getElementById('fav-trade-date').value || _favTodayStr();
   if(dsel > _favTodayStr()){ _favTradeErr('進場日期不能是未來'); return; }
-  var params = {code:c.code, name:c.name, entry:e, target:isNaN(tg)?'':tg, stop:isNaN(sp)?'':sp, addDate:dsel, lots:lots};
+  var params = {code:c.code, name:c.name, entry:e, target:isNaN(tg)?'':tg, stop:isNaN(sp)?'':sp, addDate:dsel, lots:lots, memo:memo};
   var old = favInfo[c.code];
   var wasFav = !!favMap[c.code];
   favMap[c.code] = c.name;
   favInfo[c.code] = {addDate: dsel,
                      entry:e, target:isNaN(tg)?null:tg, stop:isNaN(sp)?null:sp,
-                     closeDate: (old && c.mode==='edit') ? old.closeDate : '', closePrice: (old && c.mode==='edit') ? old.closePrice : null, lots:lots};
+                     closeDate: (old && c.mode==='edit') ? old.closeDate : '', closePrice: (old && c.mode==='edit') ? old.closePrice : null, lots:lots, memo:memo};
   if(c.btnEl) c.btnEl.textContent = '❤️';
   document.getElementById('fav-trade-modal').style.display = 'none';
   delete _favEvalCache[c.code];
@@ -4699,6 +4710,8 @@ function _favTradeSave(){
       else favInfo[c.code] = old;
       _favRefreshBoardIfOpen();
       toast(res && res.error==='old_backend' ? '❌ 沒有存到！GAS「選股平台備註」還沒部署新版本，請先部署' : '儲存失敗，請稍後再試','#da3633');
+    } else if(memo && !res.memoSaved){
+      toast('⚠️ 價格已存，但買進看法沒存到：GAS「選股平台備註」請部署新版本','#d29922');
     } else if(!res.lotsSaved && lots!==1){
       toast('⚠️ 價格已存，但張數沒存到：GAS「選股平台備註」請部署新版本','#d29922');
     } else toast(wasFav ? '✅ 已更新' : '❤️ 已加入模擬交易','#238636');
@@ -4725,7 +4738,7 @@ function _favCancelTrade(code){
   var old = JSON.parse(JSON.stringify(fi));
   favInfo[code] = _favNormInfo({});
   delete _favEvalCache[code]; _renderFavBoard();
-  adminFetch('updateFavorite', {code:code, entry:'', target:'', stop:'', lots:'', reopen:'1'}).then(function(res){
+  adminFetch('updateFavorite', {code:code, entry:'', target:'', stop:'', lots:'', memo:'', reopen:'1'}).then(function(res){
     if(res && res.ok && !res.saved) res = null;
     if(!res || !res.ok){ favInfo[code] = old; _renderFavBoard(); toast('操作失敗（GAS 若還沒部署新版本，請先部署）','#da3633'); }
   });
@@ -5029,6 +5042,7 @@ function _favRowHtml(code, ev){
       +'<span style="flex:1"></span>'+retHtml
     +'</div>'
     +(s && s.position ? '<div style="font-size:12px;color:var(--text-altlight);margin-top:2px;">'+s.position+'</div>' : '')
+    +(fi.memo ? '<div style="font-size:13px;color:var(--text-primary);margin-top:6px;padding:6px 9px;background:#d2992212;border-left:3px solid #d29922;border-radius:4px;line-height:1.55;white-space:pre-wrap;word-break:break-word;">💭 '+_favEsc(fi.memo)+'</div>' : '')
     +(info ? '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px;color:var(--text-secondary);">'+info+'</div>' : '')
     +bar
     +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">'+btns+'</div>'
