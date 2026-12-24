@@ -2701,7 +2701,7 @@ function _reportRedrawCharts(cardEl, hiDpr){
   var realDpr = window.devicePixelRatio || 1;
   if(hiDpr){ try{ Object.defineProperty(window, 'devicePixelRatio', {get:function(){ return hiDpr; }, configurable:true}); }catch(e){} }
   try{
-    var dpr = window.devicePixelRatio || 1;
+    var dpr = _chartDpr();
     cardEl.querySelectorAll('canvas[id^="kc-"]').forEach(function(c){
       if(!c._kdata || !c.parentElement) return;
       var w = c.parentElement.offsetWidth || 360;
@@ -3304,28 +3304,29 @@ function _drawTrendLabels(o, shp){
   ctx.textBaseline = 'middle';
   // 左上角：型態名稱徽章
   if(shp){
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = 'bold 13px sans-serif';
     var bc = shp.bias==='up' ? '#f85149' : shp.bias==='down' ? '#3fb950' : '#bc8cff';
     var btxt = '📐 '+shp.name, btw = ctx.measureText(btxt).width, bx = R.x+4, by = R.y + (o.badgeY||4);
-    ctx.fillStyle = bg; ctx.fillRect(bx, by, btw+10, 17);
-    ctx.strokeStyle = bc; ctx.lineWidth = 1; ctx.strokeRect(bx+0.5, by+0.5, btw+9, 16);
-    ctx.fillStyle = bc; ctx.textAlign = 'left'; ctx.fillText(btxt, bx+5, by+9);
-    used.push({x:bx, y:by, w:btw+10, h:17});
+    ctx.fillStyle = bg; ctx.fillRect(bx, by, btw+12, 21);
+    ctx.strokeStyle = bc; ctx.lineWidth = 1.2; ctx.strokeRect(bx+0.5, by+0.5, btw+11, 20);
+    ctx.fillStyle = bc; ctx.textAlign = 'left'; ctx.fillText(btxt, bx+6, by+11);
+    used.push({x:bx, y:by, w:btw+12, h:21});
   }
-  ctx.font = '10px sans-serif';
+  ctx.font = 'bold 12px sans-serif';
   var pill = function(txt, x, y, color, align){
-    var tw = ctx.measureText(txt).width, bx = align==='right' ? x-tw-6 : align==='center' ? x-tw/2-3 : x;
-    bx = Math.max(R.x+1, Math.min(R.x+R.w-tw-7, bx));
-    y = Math.max(R.y+7, Math.min(R.y+R.h-7, y));
-    ctx.fillStyle = bg; ctx.fillRect(bx, y-7, tw+6, 14);
-    ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.strokeRect(bx+0.5, y-6.5, tw+5, 13);
-    ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.fillText(txt, bx+3, y+0.5);
-    used.push({x:bx, y:y-7, w:tw+6, h:14});
+    ctx.font = 'bold 12px sans-serif';
+    var tw = ctx.measureText(txt).width, bx = align==='right' ? x-tw-8 : align==='center' ? x-tw/2-4 : x;
+    bx = Math.max(R.x+1, Math.min(R.x+R.w-tw-9, bx));
+    y = Math.max(R.y+9, Math.min(R.y+R.h-9, y));
+    ctx.fillStyle = bg; ctx.fillRect(bx, y-9, tw+8, 18);
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(bx+0.5, y-8.5, tw+7, 17);
+    ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.fillText(txt, bx+4, y+0.5);
+    used.push({x:bx, y:y-9, w:tw+8, h:18});
   };
   // 右端：目前壓力價／支撐價
   var c = show[n-1].c, uv = tl.upper ? _kTrendValAt(tl.upper, n-1) : null, lv = tl.lower ? _kTrendValAt(tl.lower, n-1) : null;
-  if(uv!==null) pill('壓力 '+fmt(uv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.upper, iEnd))-10, '#f85149', 'right');
-  if(lv!==null) pill('支撐 '+fmt(lv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.lower, iEnd))+10, '#3fb950', 'right');
+  if(uv!==null) pill('壓力 '+fmt(uv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.upper, iEnd))-12, '#f85149', 'right');
+  if(lv!==null) pill('支撐 '+fmt(lv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.lower, iEnd))+12, '#3fb950', 'right');
   // 突破／跌破：找出「這一段連續在線外」的第一根，標記號
   var mark = function(L, above){
     var j = n-1, startJ = -1;
@@ -3338,25 +3339,26 @@ function _drawTrendLabels(o, shp){
     if(above){
       var y = o.Y(show[startJ].h) - 6;
       ctx.fillStyle = '#f85149'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-5, y-8); ctx.lineTo(x+5, y-8); ctx.closePath(); ctx.fill();
-      pill('▲ 突破', x, y-17, '#f85149', 'center');
+      pill('▲ 突破', x, y-19, '#f85149', 'center');
     } else {
       var y2 = o.Y(show[startJ].l) + 6;
       ctx.fillStyle = '#3fb950'; ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x-5, y2+8); ctx.lineTo(x+5, y2+8); ctx.closePath(); ctx.fill();
-      pill('▼ 跌破', x, y2+17, '#3fb950', 'center');
+      pill('▼ 跌破', x, y2+19, '#3fb950', 'center');
     }
   };
   if(tl.upper && c > uv) mark(tl.upper, true);
   else if(tl.lower && c < lv) mark(tl.lower, false);
   // 轉折點價位（壓力線的點標在上方、支撐線的點標在下方；會蓋到其他標籤就改放另一側，還是會蓋到就不標）
-  [[tl.upper,-11],[tl.lower,11]].forEach(function(a){
+  ctx.font = 'bold 11.5px sans-serif';
+  [[tl.upper,-12],[tl.lower,12]].forEach(function(a){
     var L = a[0]; if(!L) return;
     [[L.i1,L.y1],[L.i2,L.y2]].forEach(function(pt){
       var t = fmt(pt[1]), tw = ctx.measureText(t).width;
       var x = Math.max(R.x+tw/2+3, Math.min(R.x+R.w-tw/2-3, o.X(pt[0])));
       var tryY = [o.Y(pt[1])+a[1], o.Y(pt[1])-a[1]];
       for(var q=0;q<tryY.length;q++){
-        var y = Math.max(R.y+7, Math.min(R.y+R.h-7, tryY[q]));
-        var r = {x:x-tw/2-2, y:y-6, w:tw+4, h:12};
+        var y = Math.max(R.y+8, Math.min(R.y+R.h-8, tryY[q]));
+        var r = {x:x-tw/2-3, y:y-8, w:tw+6, h:16};
         if(hit(r)) continue;
         ctx.fillStyle = bg; ctx.fillRect(r.x, r.y, r.w, r.h);
         ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(t, x, y);
@@ -3392,9 +3394,11 @@ function _kTrendSummary(tl, show, isWeekly, decOpt, flatOpt){
   if(status) parts.push(status);
   return parts.join('　');
 }
+// 圖表解析度：至少2倍（桌機螢幕倍率1或125%縮放時，字和線才不會糊）；手機本來就是2~3倍，不變
+function _chartDpr(){ return Math.max(2, window.devicePixelRatio||1); }
 function drawKChart(canvas, data){
   canvas._kdata = data; // 給「趨勢線」開關直接重畫，不用重新抓資料
-  var dpr = window.devicePixelRatio||1;
+  var dpr = _chartDpr();
   var W = canvas.width/dpr, H = CHART_H;
   var ctx = canvas.getContext('2d');
   ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -3449,7 +3453,7 @@ function drawKChart(canvas, data){
   for(var gi=0;gi<5;gi++){
     var gv=lo+(hi-lo)*gi/4, gy=py(gv);
     ctx.beginPath(); ctx.moveTo(PAD.l,gy); ctx.lineTo(W-PAD.r,gy); ctx.stroke();
-    ctx.fillStyle=colTextDim; ctx.font='9px sans-serif'; ctx.textAlign='right';
+    ctx.fillStyle=colTextDim; ctx.font='11px sans-serif'; ctx.textAlign='right';
     ctx.fillText(gv.toFixed(gv<10?2:1), PAD.l-3, gy+3);
   }
 
@@ -3522,7 +3526,7 @@ function drawKChart(canvas, data){
   var kdTop = vTop+volH+KD_GAP;
   function kdY(v){ return kdTop + (100-v)/100*KD_H; }
   ctx.save();
-  ctx.font='9px sans-serif'; ctx.textAlign='right';
+  ctx.font='11px sans-serif'; ctx.textAlign='right';
   [20,50,80].forEach(function(v){
     ctx.strokeStyle = v===50 ? colGrid : (v===80 ? 'rgba(248,81,73,0.45)' : 'rgba(63,185,80,0.45)');
     ctx.lineWidth=1; ctx.setLineDash(v===50?[]:[3,3]);
@@ -3600,7 +3604,7 @@ function drawKChart(canvas, data){
     }
   }
   // X軸日期（底部 PAD.b 區域內）
-  ctx.fillStyle=colText2; ctx.font='9px sans-serif'; ctx.textAlign='center';
+  ctx.fillStyle=colText2; ctx.font='11px sans-serif'; ctx.textAlign='center';
   var step2=Math.max(1,Math.floor(n/6));
   var prevM='';
   for(var i=0;i<n;i+=step2){
@@ -3702,7 +3706,7 @@ function tvLoad(code, interval, opts){
   if(!frameDiv) return;
 
   // 上市+上櫃：統一用 FinMind API Canvas K線
-  var dpr=window.devicePixelRatio||1;
+  var dpr=_chartDpr();
   frameDiv.innerHTML=
     '<div style="position:relative;background:var(--bg-page);border-radius:6px;overflow:hidden">'
     +'<canvas id="kc-'+ns+'" style="display:block;width:100%"></canvas>'
@@ -8285,7 +8289,7 @@ function _drawMacroChart(k, hoverIdx){
   var e = n-off, s0 = Math.max(0, e-MACRO_CHART_SHOW), cnt = e-s0;
   var latestBtn = document.getElementById('macro-latest-'+k);
   if(latestBtn) latestBtn.style.display = off>0 ? '' : 'none';
-  var dpr = window.devicePixelRatio||1;
+  var dpr = _chartDpr();
   var W = canvas.clientWidth || 340, Hh = 250;
   canvas.width = W*dpr; canvas.height = Hh*dpr;
   var ctx = canvas.getContext('2d');
