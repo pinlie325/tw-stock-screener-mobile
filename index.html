@@ -40,6 +40,9 @@ var o=((a=s[17])==null?void 0:a[0])?Ob(e,e[_b(s[17][0].data)][0]):[];var l=vb(s[
 var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.s.r;c<=n.e.r;++c){i=Ta(c);for(f=n.s.c;f<=n.e.c;++f){r=s[f]+i;t=l?(e[c]||[])[f]:e[r];a="";if(t===undefined)continue;else if(t.F!=null){r=t.F;if(!t.f)continue;a=t.f;if(r.indexOf(":")==-1)r=r+":"+r}if(t.f!=null)a=t.f;else if(t.t=="z")continue;else if(t.t=="n"&&t.v!=null)a=""+t.v;else if(t.t=="b")a=t.v?"TRUE":"FALSE";else if(t.w!==undefined)a="'"+t.w;else if(t.v===undefined)continue;else if(t.t=="s")a="'"+t.v;else a=""+t.v;o[o.length]=r+"="+a}}return o}function xw(e,r,t){var a=t||{};var n=+!a.skipHeader;var i=e||{};var s=0,f=0;if(i&&a.origin!=null){if(typeof a.origin=="number")s=a.origin;else{var o=typeof a.origin=="string"?Oa(a.origin):a.origin;s=o.r;f=o.c}}var l;var c={s:{c:0,r:0},e:{c:f,r:s+r.length-1+n}};if(i["!ref"]){var h=Da(i["!ref"]);c.e.c=Math.max(c.e.c,h.e.c);c.e.r=Math.max(c.e.r,h.e.r);if(s==-1){s=h.e.r+1;c.e.r=s+r.length-1+n}}else{if(s==-1){s=0;c.e.r=r.length-1+n}}var u=a.header||[],d=0;r.forEach(function(e,r){rr(e).forEach(function(t){if((d=u.indexOf(t))==-1)u[d=u.length]=t;var o=e[t];var c="z";var h="";var v=Ra({c:f+d,r:s+r+n});l=Rw(i,v);if(o&&typeof o==="object"&&!(o instanceof Date)){i[v]=o}else{if(typeof o=="number")c="n";else if(typeof o=="boolean")c="b";else if(typeof o=="string")c="s";else if(o instanceof Date){c="d";if(!a.cellDates){c="n";o=fr(o)}h=a.dateNF||X[14]}else if(o===null&&a.nullError){c="e";o=0}if(!l)i[v]=l={t:c,v:o};else{l.t=c;l.v=o;delete l.w;delete l.R;if(h)l.z=h}if(h)l.z=h}})});c.e.c=Math.max(c.e.c,f+u.length-1);var v=Ta(s);if(n)for(d=0;d<u.length;++d)i[ya(d+f)+v]={t:"s",v:u[d]};i["!ref"]=Na(c);return i}function Ow(e,r){return xw(null,e,r)}function Rw(e,r,t){if(typeof r=="string"){if(Array.isArray(e)){var a=Oa(r);if(!e[a.r])e[a.r]=[];return e[a.r][a.c]||(e[a.r][a.c]={t:"z"})}return e[r]||(e[r]={t:"z"})}if(typeof r!="number")return Rw(e,Ra(r));return Rw(e,Ra({r:r,c:t||0}))}function Iw(e,r){if(typeof r=="number"){if(r>=0&&e.SheetNames.length>r)return r;throw new Error("Cannot find sheet # "+r)}else if(typeof r=="string"){var t=e.SheetNames.indexOf(r);if(t>-1)return t;throw new Error("Cannot find sheet name |"+r+"|")}else throw new Error("Cannot find sheet |"+r+"|")}function Nw(){return{SheetNames:[],Sheets:{}}}function Dw(e,r,t,a){var n=1;if(!t)for(;n<=65535;++n,t=undefined)if(e.SheetNames.indexOf(t="Sheet"+n)==-1)break;if(!t||e.SheetNames.length>=65535)throw new Error("Too many worksheets");if(a&&e.SheetNames.indexOf(t)>=0){var i=t.match(/(^.*?)(\d+)$/);n=i&&+i[2]||0;var s=i&&i[1]||t;for(++n;n<=65535;++n)if(e.SheetNames.indexOf(t=s+n)==-1)break}Jp(t);if(e.SheetNames.indexOf(t)>=0)throw new Error("Worksheet with name |"+t+"| already exists!");e.SheetNames.push(t);e.Sheets[t]=r;return t}function Fw(e,r,t){if(!e.Workbook)e.Workbook={};if(!e.Workbook.Sheets)e.Workbook.Sheets=[];var a=Iw(e,r);if(!e.Workbook.Sheets[a])e.Workbook.Sheets[a]={};switch(t){case 0:;case 1:;case 2:break;default:throw new Error("Bad sheet visibility setting "+t);}e.Workbook.Sheets[a].Hidden=t}function Pw(e,r){e.z=r;return e}function Lw(e,r,t){if(!r){delete e.l}else{e.l={Target:r};if(t)e.l.Tooltip=t}return e}function Mw(e,r,t){return Lw(e,"#"+r,t)}function Uw(e,r,t){if(!e.c)e.c=[];e.c.push({t:r,a:t||"SheetJS"})}function Bw(e,r,t,a){var n=typeof r!="string"?r:Da(r);var i=typeof r=="string"?r:Na(r);for(var s=n.s.r;s<=n.e.r;++s)for(var f=n.s.c;f<=n.e.c;++f){var o=Rw(e,s,f);o.t="n";o.F=i;delete o.v;if(s==n.s.r&&f==n.s.c){o.f=t;if(a)o.D=true}}return e}var Ww={encode_col:ya,encode_row:Ta,encode_cell:Ra,encode_range:Na,decode_col:Ca,decode_row:ka,split_cell:xa,decode_cell:Oa,decode_range:Ia,format_cell:Pa,sheet_add_aoa:Ma,sheet_add_json:xw,sheet_add_dom:Gm,aoa_to_sheet:Ua,json_to_sheet:Ow,table_to_sheet:jm,table_to_book:Xm,sheet_to_csv:yw,sheet_to_txt:Sw,sheet_to_json:Aw,sheet_to_html:Vm,sheet_to_formulae:_w,sheet_to_row_object_array:Aw,sheet_get_cell:Rw,book_new:Nw,book_append_sheet:Dw,book_set_sheet_visibility:Fw,cell_set_number_format:Pw,cell_set_hyperlink:Lw,cell_set_internal_link:Mw,cell_add_comment:Uw,sheet_set_array_formula:Bw,consts:{SHEET_VISIBLE:0,SHEET_HIDDEN:1,SHEET_VERY_HIDDEN:2}};var Hw;function zw(e){Hw=e}function Vw(e,r){var t=Hw();var a=r==null?{}:r;if(e==null||e["!ref"]==null){t.push(null);return t}var n=Da(e["!ref"]);var i=a.FS!==undefined?a.FS:",",s=i.charCodeAt(0);var f=a.RS!==undefined?a.RS:"\n",o=f.charCodeAt(0);var l=new RegExp((i=="|"?"\\|":i)+"+$");var c="",h=[];a.dense=Array.isArray(e);var u=a.skipHidden&&e["!cols"]||[];var d=a.skipHidden&&e["!rows"]||[];for(var v=n.s.c;v<=n.e.c;++v)if(!(u[v]||{}).hidden)h[v]=ya(v);var p=n.s.r;var g=false,m=0;t._read=function(){if(!g){g=true;return t.push("\ufeff")}while(p<=n.e.r){++p;if((d[p-1]||{}).hidden)continue;c=Cw(e,n,p-1,h,s,o,i,a);if(c!=null){if(a.strip)c=c.replace(l,"");if(c||a.blankrows!==false)return t.push((m++?f:"")+c)}}return t.push(null)};return t}function Gw(e,r){var t=Hw();var a=r||{};var n=a.header!=null?a.header:Bm;var i=a.footer!=null?a.footer:Wm;t.push(n);var s=Ia(e["!ref"]);a.dense=Array.isArray(e);t.push(zm(e,s,a));var f=s.s.r;var o=false;t._read=function(){if(f>s.e.r){if(!o){o=true;t.push("</table>"+i)}return t.push(null)}while(f<=s.e.r){t.push(Um(e,s,f,a));++f;break}};return t}function jw(e,r){var t=Hw({objectMode:true});if(e==null||e["!ref"]==null){t.push(null);return t}var a={t:"n",v:0},n=0,i=1,s=[],f=0,o="";var l={s:{r:0,c:0},e:{r:0,c:0}};var c=r||{};var h=c.range!=null?c.range:e["!ref"];if(c.header===1)n=1;else if(c.header==="A")n=2;else if(Array.isArray(c.header))n=3;switch(typeof h){case"string":l=Da(h);break;case"number":l=Da(e["!ref"]);l.s.r=h;break;default:l=h;}if(n>0)i=0;var u=Ta(l.s.r);var d=[];var v=0;var p=Array.isArray(e);var g=l.s.r,m=0;var b={};if(p&&!e[g])e[g]=[];var w=c.skipHidden&&e["!cols"]||[];var k=c.skipHidden&&e["!rows"]||[];for(m=l.s.c;m<=l.e.c;++m){if((w[m]||{}).hidden)continue;d[m]=ya(m);a=p?e[g][m]:e[d[m]+u];switch(n){case 1:s[m]=m-l.s.c;break;case 2:s[m]=d[m];break;case 3:s[m]=c.header[m-l.s.c];break;default:if(a==null)a={w:"__EMPTY",t:"s"};o=f=Pa(a,null,c);v=b[f]||0;if(!v)b[f]=1;else{do{o=f+"_"+v++}while(b[o]);b[f]=v;b[o]=1}s[m]=o;}}g=l.s.r+i;t._read=function(){while(g<=l.e.r){if((k[g-1]||{}).hidden)continue;var r=Tw(e,l,g,d,n,s,p,c);++g;if(r.isempty===false||(n===1?c.blankrows!==false:!!c.blankrows)){t.push(r.row);return}}return t.push(null)};return t}var Xw={to_json:jw,to_html:Gw,to_csv:Vw,set_readable:zw};if(typeof vm!=="undefined")e.parse_xlscfb=vm;e.parse_zip=Xb;e.read=iw;e.readFile=sw;e.readFileSync=sw;e.write=gw;e.writeFile=bw;e.writeFileSync=bw;e.writeFileAsync=kw;e.utils=Ww;e.writeXLSX=pw;e.writeFileXLSX=ww;e.SSF=Ve;if(typeof Xw!=="undefined")e.stream=Xw;if(typeof Ke!=="undefined")e.CFB=Ke;if(typeof require!=="undefined"){var $w=undefined;if(($w||{}).Readable)zw($w.Readable)}}if(typeof exports!=="undefined")make_xlsx_lib(exports);else if(typeof module!=="undefined"&&module.exports)make_xlsx_lib(module.exports);else if(typeof define==="function"&&define.amd)define("xlsx",function(){if(!XLSX.version)make_xlsx_lib(XLSX);return XLSX});else make_xlsx_lib(XLSX);if(typeof window!=="undefined"&&!window.XLSX)try{window.XLSX=XLSX}catch(e){}
 </script>
 <style>
+/* iPhone Safari 會自動把「一大段文字」放大（text autosizing），造成同一個畫面有時字突然變大；關掉，字級一律照CSS設定 */
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+
 /* ── 深色／淺色主題變數：預設深色(:root)，[data-theme="light"]覆蓋成淺色 ──
    只有「背景／邊框／文字」這類結構性顏色做主題切換；
    紅漲綠跌、藍色強調色、金色警示色等語意色維持不變，兩個主題都一樣，避免混淆。 */
@@ -3244,6 +3247,126 @@ function _kTrendLines(show){
   return {upper:pick(hull(ph,true)), lower:pick(hull(pl,false))};
 }
 function _kTrendValAt(L, i){ return L.y1 + L.slope*(i-L.i1); }
+// 型態分類：name＝圖上徽章用短名、full＝說明文字、bias＝偏多(up)／偏空(down)／中性(flat)，決定型態區塊底色
+function _kTrendShape(tl, ref, flat){
+  if(!tl || !tl.upper || !tl.lower) return null;
+  ref = ref || 1; flat = flat || 0.05;
+  var su = tl.upper.slope/ref*100, sl = tl.lower.slope/ref*100;
+  var uUp = su>flat, uDn = su<-flat, lUp = sl>flat, lDn = sl<-flat;
+  if(uUp && lUp) return (sl > su*1.4) ? {name:'上升楔形', full:'上升楔形（漲勢收斂，留意轉弱）', bias:'down'} : {name:'上升通道', full:'上升通道', bias:'up'};
+  if(uDn && lDn) return (su < sl*1.4) ? {name:'下降楔形', full:'下降楔形（跌勢收斂，留意轉強）', bias:'up'} : {name:'下降通道', full:'下降通道', bias:'down'};
+  if(uDn && lUp) return {name:'收斂三角', full:'收斂三角（即將表態）', bias:'flat'};
+  if(uUp && lDn) return {name:'擴散型態', full:'擴散型態（波動加大）', bias:'flat'};
+  if(!uUp && !uDn && lUp) return {name:'上升三角', full:'上升三角（底部墊高）', bias:'up'};
+  if(!lUp && !lDn && uDn) return {name:'下降三角', full:'下降三角（高點下移）', bias:'down'};
+  return {name:'水平整理', full:'水平整理', bias:'flat'};
+}
+// ── 型態圖示（個股K線、市場看板共用）──
+// o = {ctx, tl, show, X:(show索引→x), Y:(價格→y), rect:{x,y,w,h}, color, dec, flat}
+// 底層：型態區塊上色＋壓力/支撐線＋轉折點（畫在K棒下面）
+function _drawTrendBase(o){
+  var ctx = o.ctx, tl = o.tl, n = o.show.length, iEnd = n-1+0.5, col = o.color;
+  var shp = _kTrendShape(tl, o.show[n-1].c, o.flat);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(o.rect.x, o.rect.y, o.rect.w, o.rect.h); ctx.clip();
+  if(tl.upper && tl.lower){
+    var s = Math.max(tl.upper.i1, tl.lower.i1);
+    ctx.beginPath();
+    ctx.moveTo(o.X(s), o.Y(_kTrendValAt(tl.upper, s)));
+    ctx.lineTo(o.X(iEnd), o.Y(_kTrendValAt(tl.upper, iEnd)));
+    ctx.lineTo(o.X(iEnd), o.Y(_kTrendValAt(tl.lower, iEnd)));
+    ctx.lineTo(o.X(s), o.Y(_kTrendValAt(tl.lower, s)));
+    ctx.closePath();
+    ctx.fillStyle = !shp ? 'rgba(188,140,255,0.10)' : shp.bias==='up' ? 'rgba(248,81,73,0.11)' : shp.bias==='down' ? 'rgba(63,185,80,0.11)' : 'rgba(188,140,255,0.11)';
+    ctx.fill();
+  }
+  [tl.upper, tl.lower].forEach(function(L){
+    if(!L) return;
+    ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.95;
+    ctx.beginPath(); ctx.moveTo(o.X(L.i1), o.Y(L.y1)); ctx.lineTo(o.X(iEnd), o.Y(_kTrendValAt(L, iEnd))); ctx.stroke();
+    ctx.fillStyle = col;
+    [[L.i1,L.y1],[L.i2,L.y2]].forEach(function(pt){ ctx.beginPath(); ctx.arc(o.X(pt[0]), o.Y(pt[1]), 3, 0, Math.PI*2); ctx.fill(); });
+  });
+  ctx.restore();
+  return shp;
+}
+// 上層：轉折點價位、右端壓力/支撐價、突破/跌破記號、左上角型態名稱（畫在K棒上面）
+function _drawTrendLabels(o, shp){
+  var ctx = o.ctx, tl = o.tl, show = o.show, n = show.length, iEnd = n-1+0.5, col = o.color;
+  var dec = o.dec!==undefined ? o.dec : null;
+  var fmt = function(v){ return v.toFixed(dec!==null ? dec : (v<10?2:1)); };
+  var R = o.rect, isLight = document.documentElement.getAttribute('data-theme')==='light';
+  var bg = isLight ? 'rgba(255,255,255,0.85)' : 'rgba(13,17,23,0.78)';
+  var used = []; // 已經畫過的標籤範圍，後面的標籤避開，不要疊在一起
+  var hit = function(r){ return used.some(function(u){ return r.x < u.x+u.w && r.x+r.w > u.x && r.y < u.y+u.h && r.y+r.h > u.y; }); };
+  ctx.save();
+  ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+  ctx.textBaseline = 'middle';
+  // 左上角：型態名稱徽章
+  if(shp){
+    ctx.font = 'bold 11px sans-serif';
+    var bc = shp.bias==='up' ? '#f85149' : shp.bias==='down' ? '#3fb950' : '#bc8cff';
+    var btxt = '📐 '+shp.name, btw = ctx.measureText(btxt).width, bx = R.x+4, by = R.y + (o.badgeY||4);
+    ctx.fillStyle = bg; ctx.fillRect(bx, by, btw+10, 17);
+    ctx.strokeStyle = bc; ctx.lineWidth = 1; ctx.strokeRect(bx+0.5, by+0.5, btw+9, 16);
+    ctx.fillStyle = bc; ctx.textAlign = 'left'; ctx.fillText(btxt, bx+5, by+9);
+    used.push({x:bx, y:by, w:btw+10, h:17});
+  }
+  ctx.font = '10px sans-serif';
+  var pill = function(txt, x, y, color, align){
+    var tw = ctx.measureText(txt).width, bx = align==='right' ? x-tw-6 : align==='center' ? x-tw/2-3 : x;
+    bx = Math.max(R.x+1, Math.min(R.x+R.w-tw-7, bx));
+    y = Math.max(R.y+7, Math.min(R.y+R.h-7, y));
+    ctx.fillStyle = bg; ctx.fillRect(bx, y-7, tw+6, 14);
+    ctx.strokeStyle = color; ctx.lineWidth = 0.8; ctx.strokeRect(bx+0.5, y-6.5, tw+5, 13);
+    ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.fillText(txt, bx+3, y+0.5);
+    used.push({x:bx, y:y-7, w:tw+6, h:14});
+  };
+  // 右端：目前壓力價／支撐價
+  var c = show[n-1].c, uv = tl.upper ? _kTrendValAt(tl.upper, n-1) : null, lv = tl.lower ? _kTrendValAt(tl.lower, n-1) : null;
+  if(uv!==null) pill('壓力 '+fmt(uv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.upper, iEnd))-10, '#f85149', 'right');
+  if(lv!==null) pill('支撐 '+fmt(lv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.lower, iEnd))+10, '#3fb950', 'right');
+  // 突破／跌破：找出「這一段連續在線外」的第一根，標記號
+  var mark = function(L, above){
+    var j = n-1, startJ = -1;
+    while(j > Math.max(L.i2, 0)){
+      var v = _kTrendValAt(L, j), out = above ? show[j].c > v : show[j].c < v;
+      if(!out) break; startJ = j; j--;
+    }
+    if(startJ < 0) return;
+    var x = o.X(startJ);
+    if(above){
+      var y = o.Y(show[startJ].h) - 6;
+      ctx.fillStyle = '#f85149'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-5, y-8); ctx.lineTo(x+5, y-8); ctx.closePath(); ctx.fill();
+      pill('▲ 突破', x, y-17, '#f85149', 'center');
+    } else {
+      var y2 = o.Y(show[startJ].l) + 6;
+      ctx.fillStyle = '#3fb950'; ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x-5, y2+8); ctx.lineTo(x+5, y2+8); ctx.closePath(); ctx.fill();
+      pill('▼ 跌破', x, y2+17, '#3fb950', 'center');
+    }
+  };
+  if(tl.upper && c > uv) mark(tl.upper, true);
+  else if(tl.lower && c < lv) mark(tl.lower, false);
+  // 轉折點價位（壓力線的點標在上方、支撐線的點標在下方；會蓋到其他標籤就改放另一側，還是會蓋到就不標）
+  [[tl.upper,-11],[tl.lower,11]].forEach(function(a){
+    var L = a[0]; if(!L) return;
+    [[L.i1,L.y1],[L.i2,L.y2]].forEach(function(pt){
+      var t = fmt(pt[1]), tw = ctx.measureText(t).width;
+      var x = Math.max(R.x+tw/2+3, Math.min(R.x+R.w-tw/2-3, o.X(pt[0])));
+      var tryY = [o.Y(pt[1])+a[1], o.Y(pt[1])-a[1]];
+      for(var q=0;q<tryY.length;q++){
+        var y = Math.max(R.y+7, Math.min(R.y+R.h-7, tryY[q]));
+        var r = {x:x-tw/2-2, y:y-6, w:tw+4, h:12};
+        if(hit(r)) continue;
+        ctx.fillStyle = bg; ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(t, x, y);
+        used.push(r);
+        break;
+      }
+    });
+  });
+  ctx.restore();
+}
 // 型態與突破判讀文字（回傳HTML）
 function _kTrendSummary(tl, show, isWeekly, decOpt, flatOpt){
   if(!tl || (!tl.upper && !tl.lower)) return '';
@@ -3252,17 +3375,7 @@ function _kTrendSummary(tl, show, isWeekly, decOpt, flatOpt){
   var su = tl.upper ? tl.upper.slope/ref*100 : null, sl = tl.lower ? tl.lower.slope/ref*100 : null; // 每根K棒漲跌%
   var flat = flatOpt || 0.05; // 每根小於0.05%視為走平
   var fmt = function(v){ return v.toFixed(decOpt!==undefined ? decOpt : (v<10?2:1)); };
-  var shape = '';
-  if(su!==null && sl!==null){
-    var uUp = su>flat, uDn = su<-flat, lUp = sl>flat, lDn = sl<-flat;
-    if(uUp && lUp) shape = (sl > su*1.4) ? '上升楔形（漲勢收斂，留意轉弱）' : '上升通道';
-    else if(uDn && lDn) shape = (su < sl*1.4) ? '下降楔形（跌勢收斂，留意轉強）' : '下降通道';
-    else if(uDn && lUp) shape = '收斂三角（即將表態）';
-    else if(uUp && lDn) shape = '擴散型態（波動加大）';
-    else if(!uUp && !uDn && lUp) shape = '上升三角（底部墊高）';
-    else if(!lUp && !lDn && uDn) shape = '下降三角（高點下移）';
-    else shape = '水平整理';
-  }
+  var shpObj = _kTrendShape(tl, ref, flat), shape = shpObj ? shpObj.full : '';
   var parts = [];
   if(shape) parts.push('<b style="color:#bc8cff">📐 '+shape+'</b>');
   var status = '';
@@ -3383,18 +3496,8 @@ function drawKChart(canvas, data){
   if(kTrendOn){
     var tl = _kTrendLines(show);
     if(tl){
-      ctx.save();
-      ctx.beginPath(); ctx.rect(PAD.l, PAD.t, W-PAD.l-PAD.r, kH); ctx.clip();
-      [[tl.upper,'#bc8cff'],[tl.lower,'#bc8cff']].forEach(function(L){
-        if(!L) return;
-        ctx.strokeStyle = L[1]; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.95;
-        var i0 = L[0].i1, i1 = n-1+0.5;
-        ctx.beginPath(); ctx.moveTo(px(i0), py(L[0].y1)); ctx.lineTo(px(i1), py(_kTrendValAt(L[0], i1))); ctx.stroke();
-        // 連線用到的兩個轉折點畫小圓圈
-        ctx.fillStyle = L[1];
-        [[L[0].i1,L[0].y1],[L[0].i2,L[0].y2]].forEach(function(pt){ ctx.beginPath(); ctx.arc(px(pt[0]), py(pt[1]), 2.8, 0, Math.PI*2); ctx.fill(); });
-      });
-      ctx.restore();
+      var _tlOpt = {ctx:ctx, tl:tl, show:show, X:px, Y:py, rect:{x:PAD.l, y:PAD.t, w:W-PAD.l-PAD.r, h:kH}, color:'#bc8cff'};
+      var _tlShape = _drawTrendBase(_tlOpt);
       trendInfoHtml = _kTrendSummary(tl, show, isWeekly);
     }
   }
@@ -3407,6 +3510,7 @@ function drawKChart(canvas, data){
     ctx.beginPath(); ctx.moveTo(x,py(d.h)); ctx.lineTo(x,oy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x,cy+bh); ctx.lineTo(x,py(d.l)); ctx.stroke();
   });
+  if(typeof _tlOpt!=='undefined' && _tlOpt) _drawTrendLabels(_tlOpt, _tlShape); // 型態標註畫在K棒上面
   // 成交量顏色同步
   var vTop=PAD.t+kH+6, maxV=Math.max.apply(null,show.map(function(d){return d.v;}));
   show.forEach(function(d,i){
@@ -8243,17 +8347,9 @@ function _drawMacroChart(k, hoverIdx){
     for(var i=s0;i<e;i++) show.push({h:bars[i][2], l:bars[i][3], c:bars[i][4]});
     var tl = _kTrendLines(show);
     if(tl){
-      ctx.save();
-      ctx.beginPath(); ctx.rect(padL, pTop, plotW, pH); ctx.clip();
-      [tl.upper, tl.lower].forEach(function(L){
-        if(!L) return;
-        var iEnd = cnt-1+0.5;
-        ctx.strokeStyle = '#39c5cf'; ctx.lineWidth = 1.8; ctx.globalAlpha = 0.95;
-        ctx.beginPath(); ctx.moveTo(X(s0+L.i1), Y(L.y1)); ctx.lineTo(X(s0+iEnd), Y(_kTrendValAt(L, iEnd))); ctx.stroke();
-        ctx.fillStyle = '#39c5cf';
-        [[L.i1,L.y1],[L.i2,L.y2]].forEach(function(pt){ ctx.beginPath(); ctx.arc(X(s0+pt[0]), Y(pt[1]), 2.8, 0, Math.PI*2); ctx.fill(); });
-      });
-      ctx.restore();
+      var _mtOpt = {ctx:ctx, tl:tl, show:show, X:function(i){ return X(s0+i); }, Y:Y, rect:{x:padL, y:pTop, w:plotW, h:pH},
+                    color:'#39c5cf', dec:dec, flat:MACRO_TREND_FLAT[k], badgeY: off>0 ? 18 : 4};
+      var _mtShape = _drawTrendBase(_mtOpt);
       trendHtml = _kTrendSummary(tl, show, false, dec, MACRO_TREND_FLAT[k]);
     }
   }
@@ -8269,6 +8365,7 @@ function _drawMacroChart(k, hoverIdx){
     ctx.fillRect(x-bw/2, y1, bw, Math.max(1,y2-y1));
   }
   line(ind.ma20,'#d29922',1.4); line(ind.ma60,'#a371f7',1.4);
+  if(typeof _mtOpt!=='undefined' && _mtOpt) _drawTrendLabels(_mtOpt, _mtShape);
   // 畫面最右邊那根的收盤價標籤（往前拖時改成灰色，提醒不是最新價）
   var last = ind.C[e-1], ly = Y(last);
   ctx.fillStyle = off>0 ? '#6e7681' : '#1f6feb'; ctx.fillRect(padL+plotW+1, ly-8, padR-2, 16);
