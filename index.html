@@ -6453,13 +6453,33 @@ var _dahuSearchQuery = ''; // 大戶籌碼趨勢表清單搜尋框目前輸入�
 var DAHU_QUAD_CAP = {}; // 使用者要求全部顯示，不再限制筆數
 // ── 快速篩選按鈕（大戶／營收趨勢表共用）：搜尋框下一排按鈕，點了就疊加條件(AND)，
 //    上方四區卡片的數字和下方清單會一起跟著變，幫助從幾百檔裡縮到幾檔。按鈕狀態會記在這台裝置上。
+// 💎精選（大戶籌碼板）：大戶籌碼真的適合的股票
+//   ① 大戶分區＝領先或改善（大戶買賣比強、或大戶持股比率正在增加）
+//   ② 成交值≥0.5億（有量，大戶進得去也出得來）
+//   ③ 營收年增≥0%（基本面不拖後腿；沒有營收資料的不排除）
+//   ④ 管理者另外加：RS≥70（股價強度在前段）、外資5日沒有賣超
+function _qfDahuBest(s){
+  var q = _dahuStockQuadrant(s.dahubuy, s.dahuchai, s.dahuQ).label;
+  if(q!=='領先' && q!=='改善') return false;
+  if((s.turnval||0) < 0.5) return false;
+  if(s.revgrowth!==null && s.revgrowth!==undefined && s.revgrowth < 0) return false;
+  if((typeof isAdminUser==='function') && isAdminUser() && typeof RS_DATA!=='undefined' && RS_DATA){
+    var r = RS_DATA.map && RS_DATA.map[s.code];
+    if(r!==null && r!==undefined && r < 70) return false;
+    var x = RS_DATA.byCode && RS_DATA.byCode[s.code];
+    if(x && (x.f5||0) < 0) return false;
+  }
+  return true;
+}
+var QF_BEST_DESC = '💎精選＝大戶分區「領先／改善」＋成交值≥0.5億＋營收年增≥0%';
 var QF_DEFS = [
+  {k:'best',  label:'💎精選', board:'dahu', fn:_qfDahuBest},
   {k:'rs80',  label:'RS≥80',        admin:true, fn:function(s){ var r=RS_DATA&&RS_DATA.map[s.code]; return r!==null&&r!==undefined&&r>=80; }},
   {k:'inst',  label:'法人今日買超', admin:true, fn:function(s){ var x=RS_DATA&&RS_DATA.byCode[s.code]; return !!x && ((x.f||0)+(x.t||0)+(x.d||0))>0; }},
   {k:'f5',    label:'外資5日買超',  admin:true, fn:function(s){ var x=RS_DATA&&RS_DATA.byCode[s.code]; return !!x && (x.f5||0)>0; }},
   {k:'tv1',   label:'成交值≥1億',   fn:function(s){ return (s.turnval||0)>=1; }},
   {k:'up',    label:'今日上漲',     fn:function(s){ return (s.pct||0)>0; }},
-  {k:'pick',  label:'⭐精選',       fn:function(s){ return !!(pickMap[s.code]||pickMap[String(parseInt(s.code))]); }},
+  {k:'pick',  label:'⭐我挑選的',       fn:function(s){ return !!(pickMap[s.code]||pickMap[String(parseInt(s.code))]); }},
   {k:'rev20', label:'營收年增≥20%', board:'dahu', fn:function(s){ return s.revgrowth!==null&&s.revgrowth!==undefined&&s.revgrowth>=20; }},
   {k:'dahuUp',label:'大戶領先/改善', board:'rev', fn:function(s){ var l=_dahuStockQuadrant(s.dahubuy, s.dahuchai, s.dahuQ).label; return l==='領先'||l==='改善'; }}
 ];
@@ -6481,6 +6501,12 @@ function _qfApply(board, arr){
 function _qfToggle(board, k){
   if(k==='__clear') _qfState[board] = {};
   else { _qfState[board][k] = !_qfState[board][k]; if(!_qfState[board][k]) delete _qfState[board][k]; }
+  // 💎精選只會出現在領先／改善兩區：打開時如果停在弱化／落後，自動切到有結果的那一區
+  if(board==='dahu' && k==='best' && _qfState.dahu.best && _dahuActiveQuad!=='領先' && _dahuActiveQuad!=='改善'){
+    var _all = _qfApply('dahu', _computeDahuRotationAllStocks());
+    var _has = function(lb){ return _all.some(function(x){ return _dahuStockQuadrant(x.dahubuy, x.dahuchai, x.dahuQ).label===lb; }); };
+    _dahuActiveQuad = _has('領先') || !_has('改善') ? '領先' : '改善';
+  }
   try{ localStorage.setItem('twstock_qf', JSON.stringify(_qfState)); }catch(e){}
   if(board==='dahu'){ _renderDahuQuadStats(); _renderDahuGroupStockList(_dahuActiveQuad); }
   else { _renderRevQuadStats(); _renderRevGroupStockList(_revActiveQuad); }
@@ -6501,6 +6527,10 @@ function _qfRenderBar(board, matched, total){
   var html = '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">'+defs.map(chip).join('');
   if(nAct) html += '<button onclick="_qfToggle(\''+board+'\',\'__clear\')" style="flex-shrink:0;cursor:pointer;font-size:13px;padding:5px 10px;border-radius:999px;background:none;color:var(--text-dim);border:1.5px dashed var(--border);">✕ 清除</button>';
   html += '</div>';
+  if(board==='dahu' && st.best){
+    var adm = (typeof isAdminUser==='function') && isAdminUser();
+    html += '<div style="font-size:12px;color:#58a6ff;margin-top:6px;line-height:1.5;">'+QF_BEST_DESC+(adm?'＋RS≥70＋外資5日沒賣超':'')+'</div>';
+  }
   if(nAct && matched!==null && matched!==undefined){
     html += '<div style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;">已套用 '+nAct+' 個條件，這一區符合 <b style="color:var(--text-primary);">'+matched+'</b> 檔（原本 '+total+' 檔）</div>';
   } else if(nAct && matched===null){
