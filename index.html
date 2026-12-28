@@ -6478,25 +6478,32 @@ function _qfDahuBest(s){
   return true;
 }
 var QF_BEST_DESC = '💎精選＝大戶分區「領先／改善」＋成交值≥0.5億＋營收年增≥0%';
+// 快速篩選按鈕分四排：row＝排、group:'inst'＝同排只能選一個（其他排都可以自由疊加）
+var QF_ROWS = [
+  {r:'quick', label:'⭐ 精選'},
+  {r:'base',  label:'📈 股價／基本面'},
+  {r:'today', label:'🏛 法人今日', hint:'（單選）'},
+  {r:'five',  label:'🏛 法人5日'}
+];
 var QF_DEFS = [
-  {k:'best',  label:'💎精選', board:'dahu', fn:_qfDahuBest},
-  {k:'rs80',  label:'RS≥80',        admin:true, fn:function(s){ var r=RS_DATA&&RS_DATA.map[s.code]; return r!==null&&r!==undefined&&r>=80; }},
-  {k:'inst',  label:'法人今日買超', admin:true, fn:function(s){ var x=RS_DATA&&RS_DATA.byCode[s.code]; return !!x && ((x.f||0)+(x.t||0)+(x.d||0))>0; }},
-  // ── 法人動向（同一組一次只能選一個，排在第二排）：f外資 t投信 d自營，>0買超 <0賣超 ──
-  {k:'i3b', group:'inst', label:'三大同買',        admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t>0 && x.d>0; }},
-  {k:'i3s', group:'inst', label:'三大同賣',        admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f<0 && x.t<0 && x.d<0; }},
-  {k:'ftb', group:'inst', label:'土洋同買',        admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t>0; }},
-  {k:'fts', group:'inst', label:'土洋同賣',        admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f<0 && x.t<0; }},
-  {k:'tbf', group:'inst', label:'土洋對作：投信買外資賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.t>0 && x.f<0; }},
-  {k:'fbt', group:'inst', label:'土洋對作：外資買投信賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t<0; }},
-  {k:'t5b', group:'inst', label:'投信5日買超',     admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.t5>0; }},
-  {k:'ft5b',group:'inst', label:'外資＋投信5日都買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f5>0 && x.t5>0; }},
-  {k:'f5',    label:'外資5日買超',  admin:true, fn:function(s){ var x=RS_DATA&&RS_DATA.byCode[s.code]; return !!x && (x.f5||0)>0; }},
-  {k:'tv1',   label:'成交值≥1億',   fn:function(s){ return (s.turnval||0)>=1; }},
-  {k:'up',    label:'今日上漲',     fn:function(s){ return (s.pct||0)>0; }},
-  {k:'pick',  label:'⭐我挑選的',       fn:function(s){ return !!(pickMap[s.code]||pickMap[String(parseInt(s.code))]); }},
-  {k:'rev20', label:'營收年增≥20%', board:'dahu', fn:function(s){ return s.revgrowth!==null&&s.revgrowth!==undefined&&s.revgrowth>=20; }},
-  {k:'dahuUp',label:'大戶領先/改善', board:'rev', fn:function(s){ var l=_dahuStockQuadrant(s.dahubuy, s.dahuchai, s.dahuQ).label; return l==='領先'||l==='改善'; }}
+  {k:'best',  row:'quick', label:'💎精選', board:'dahu', fn:_qfDahuBest},
+  {k:'pick',  row:'quick', label:'⭐我挑選的', fn:function(s){ return !!(pickMap[s.code]||pickMap[String(parseInt(s.code))]); }},
+  {k:'dahuUp',row:'quick', label:'大戶領先/改善', board:'rev', fn:function(s){ var l=_dahuStockQuadrant(s.dahubuy, s.dahuchai, s.dahuQ).label; return l==='領先'||l==='改善'; }},
+  {k:'rs80',  row:'base', label:'RS≥80', admin:true, fn:function(s){ var r=RS_DATA&&RS_DATA.map[s.code]; return r!==null&&r!==undefined&&r>=80; }},
+  {k:'up',    row:'base', label:'今日上漲', fn:function(s){ return (s.pct||0)>0; }},
+  {k:'tv1',   row:'base', label:'成交值≥1億', fn:function(s){ return (s.turnval||0)>=1; }},
+  {k:'rev20', row:'base', label:'營收年增≥20%', board:'dahu', fn:function(s){ return s.revgrowth!==null&&s.revgrowth!==undefined&&s.revgrowth>=20; }},
+  // 法人今日（單選）：f外資 t投信 d自營，>0買超 <0賣超
+  {k:'inst',  row:'today', group:'inst', label:'合計買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && (x.f+x.t+x.d)>0; }},
+  {k:'i3b',   row:'today', group:'inst', label:'三大同買', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t>0 && x.d>0; }},
+  {k:'i3s',   row:'today', group:'inst', label:'三大同賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f<0 && x.t<0 && x.d<0; }},
+  {k:'ftb',   row:'today', group:'inst', label:'土洋同買', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t>0; }},
+  {k:'fts',   row:'today', group:'inst', label:'土洋同賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f<0 && x.t<0; }},
+  {k:'tbf',   row:'today', group:'inst', label:'投信買・外資賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.t>0 && x.f<0; }},
+  {k:'fbt',   row:'today', group:'inst', label:'外資買・投信賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t<0; }},
+  // 法人5日（可疊加：兩個都按＝外資投信5日都買超）
+  {k:'f5',    row:'five', label:'外資5日買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f5>0; }},
+  {k:'t5b',   row:'five', label:'投信5日買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.t5>0; }}
 ];
 var _qfState = {dahu:{}, rev:{}};
 try{ var _qfSaved = JSON.parse(localStorage.getItem('twstock_qf')||'null'); if(_qfSaved){ _qfState.dahu=_qfSaved.dahu||{}; _qfState.rev=_qfSaved.rev||{}; } }catch(e){}
@@ -6544,9 +6551,15 @@ function _qfRenderBar(board, matched, total){
       +(on?'background:#1f6feb;color:#fff;border:1.5px solid #1f6feb;':'background:var(--bg-panel);color:var(--text-secondary);border:1.5px solid var(--border);')
       +'">'+(on?'✓ ':'')+d.label+'</button>';
   };
-  var main = defs.filter(function(d){ return !d.group; }), inst = defs.filter(function(d){ return d.group==='inst'; });
-  var html = '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">'+main.map(chip).join('');
-  if(inst.length) html += '</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;"><span style="font-size:12.5px;color:var(--text-secondary);font-weight:700;flex-shrink:0;">🏛 法人動向</span>'+inst.map(chip).join('');
+  var html = '';
+  QF_ROWS.forEach(function(R){
+    var ds = defs.filter(function(d){ return d.row===R.r; });
+    if(!ds.length) return;
+    html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:'+(html?'6px':'0')+';">'
+      +'<span style="font-size:12px;color:var(--text-secondary);font-weight:700;flex-shrink:0;min-width:92px;">'+R.label+(R.hint?'<span style="font-weight:400;color:var(--text-dim);">'+R.hint+'</span>':'')+'</span>'
+      +ds.map(chip).join('')+'</div>';
+  });
+  html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;'+(nAct?'margin-top:6px;':'')+'">';
   if(nAct) html += '<button onclick="_qfToggle(\''+board+'\',\'__clear\')" style="flex-shrink:0;cursor:pointer;font-size:13px;padding:5px 10px;border-radius:999px;background:none;color:var(--text-dim);border:1.5px dashed var(--border);">✕ 清除</button>';
   html += '</div>';
   if(board==='dahu' && st.best){
