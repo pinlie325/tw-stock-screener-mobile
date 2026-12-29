@@ -2739,14 +2739,28 @@ function _reportTidy(cardEl){
   cardEl.querySelectorAll('.card-grid').forEach(function(g){
     var cam = g.querySelector('.cg-item .card-cam'); cam = cam && cam.closest('.cg-item');
     if(!cam) return;
-    setSt(cam, 'display', 'none');
-    var cells = [].filter.call(g.children, function(x){ return getComputedStyle(x).display!=='none'; });
-    var cols = getComputedStyle(g).gridTemplateColumns.split(' ').length;
-    if(cols===5) cells = cells.filter(function(x){ return !x.classList.contains('cg-side'); }); // 第5欄是籌碼／營收分區，其餘排在前4欄
-    if(!cells.length) return;
-    var used = (cells.length-1)%4, span = (cols===5 ? 5 : 4) - used; // 最後一格往右補滿
-    if(cols===5 && cells.length<=8) return; // 前兩列右邊有分區格，不能往右延伸
-    if(span>1) setSt(cells[cells.length-1], 'grid-column', 'span '+span);
+    // 📷那格換成「近20日%」（沒資料用近5日%），每格一樣大；都沒有就拿掉，剩不到4格時平均分配
+    var code = cardEl.getAttribute('data-code');
+    var s = (D_RAW||[]).filter(function(x){ return String(x.code)===code; })[0] || {};
+    var has = function(v){ return v!==null && v!==undefined && !isNaN(v); };
+    var v = has(s.chg20d) ? s.chg20d : s.chg5d;
+    if(has(v)){
+      var oldHtml = [].slice.call(cam.childNodes);
+      setSt(cam, 'display', 'block');
+      cam.innerHTML = '<div class="cg-lbl">'+(has(s.chg20d)?'近20日%':'近5日%')+'</div><div class="cg-val '+(v>0?'up':v<0?'dn':'')+'">'+(v>0?'+':'')+Number(v).toFixed(1)+'</div>';
+      undo.push(function(){ cam.innerHTML = ''; oldHtml.forEach(function(n){ cam.appendChild(n); }); });
+    } else {
+      setSt(cam, 'display', 'none');
+      var left = [].filter.call(g.children, function(x){ return getComputedStyle(x).display!=='none'; }).length;
+      if(left && left<4) setSt(g, 'grid-template-columns', 'repeat('+left+',1fr)');
+    }
+    // 標題太長被切掉的，縮小到放得下
+    g.querySelectorAll('.cg-lbl').forEach(function(l){
+      if(!l.offsetWidth) return;
+      var fs = parseFloat(getComputedStyle(l).fontSize);
+      setSt(l, 'white-space', 'nowrap');
+      while(l.scrollWidth > l.clientWidth && fs > 7){ fs -= 0.5; l.style.setProperty('font-size', fs+'px', 'important'); }
+    });
   });
   return function(){ undo.reverse().forEach(function(f){ f(); }); };
 }
@@ -3493,16 +3507,22 @@ function _drawTrendLabels(o, shp){
     [[L.i1,L.y1],[L.i2,L.y2]].forEach(function(pt){
       var t = fmt(pt[1]), tw = ctx.measureText(t).width;
       var x = Math.max(R.x+tw/2+3, Math.min(R.x+R.w-tw/2-3, o.X(pt[0])));
-      var tryY = [o.Y(pt[1])+a[1], o.Y(pt[1])-a[1]];
-      for(var q=0;q<tryY.length;q++){
-        var y = Math.max(R.y+8, Math.min(R.y+R.h-8, tryY[q]));
-        var r = {x:x-tw/2-3, y:y-8, w:tw+6, h:16};
-        if(hit(r)) continue;
-        ctx.fillStyle = bg; ctx.fillRect(r.x, r.y, r.w, r.h);
-        ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(t, x, y);
-        used.push(r);
-        break;
-      }
+      // 先找不壓到標籤也不壓到K棒的位置；真的沒有才疊在K棒上，但不塗底色，K棒仍看得到
+      var pickP = null, pickQ = null;
+      [0,-18,18,-34,34].forEach(function(dx){ [a[1], a[1]*1.9, -a[1], -a[1]*1.9].forEach(function(dy){
+        if(pickP) return;
+        var tx = Math.max(R.x+tw/2+3, Math.min(R.x+R.w-tw/2-3, x+dx)), ty = o.Y(pt[1])+dy;
+        if(ty < R.y+8 || ty > R.y+R.h-8) return;
+        var tr = {x:tx-tw/2-3, y:ty-8, w:tw+6, h:16, tx:tx, ty:ty};
+        if(hit(tr)) return;
+        if(!hitCandle(tr)) pickP = tr; else if(!pickQ) pickQ = tr;
+      }); });
+      var pr = pickP || pickQ;
+      if(!pr) return;
+      if(pickP){ ctx.fillStyle = bg; ctx.fillRect(pr.x, pr.y, pr.w, pr.h); }
+      else { ctx.strokeStyle = bg; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.strokeText(t, pr.tx, pr.ty); }
+      ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.fillText(t, pr.tx, pr.ty);
+      used.push(pr);
     });
   });
   ctx.restore();
