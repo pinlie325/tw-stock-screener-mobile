@@ -3415,7 +3415,7 @@ function _drawTrendLabels(o, shp){
   };
   // 右端：目前壓力價／支撐價
   var c = show[n-1].c, uv = tl.upper ? _kTrendValAt(tl.upper, n-1) : null, lv = tl.lower ? _kTrendValAt(tl.lower, n-1) : null;
-  // 個股K線圖的壓力／支撐價寫在右側價格欄（drawPriceGutter）；市場看板的圖沒有價格欄，照舊標在圖上
+  // 個股K線圖的壓力／支撐價寫在左側價格欄（drawPriceGutter）；市場看板的圖沒有價格欄，照舊標在圖上
   if(!o.gutter){
     if(uv!==null) pill('壓力 '+fmt(uv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.upper, iEnd))-12, '#f85149', 'right', -1);
     if(lv!==null) pill('支撐 '+fmt(lv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.lower, iEnd))+12, '#3fb950', 'right', 1);
@@ -3518,10 +3518,11 @@ function drawKChart(canvas, data){
   var ma13Show = ma13Full.slice(start, end);
   var ma60Show = ma60Full.slice(start, end);
   var PAD = {t:22, b:18, l:60, r:8};
-  // 右側價格欄：現價／壓力／支撐固定寫在這裡，不再蓋到K棒（2026/12/29）
+  // 左右價格欄（2026/12/29）：右邊寫最後一根的高／現價／低，左邊寫壓力／支撐，都不蓋到K棒
   ctx.font = 'bold 12px sans-serif';
   var _hiAll = Math.max.apply(null, show.map(function(d){return d.h;}));
   PAD.r = Math.ceil(ctx.measureText('壓 '+_hiAll.toFixed(_hiAll<10?2:1)).width) + 14;
+  PAD.l = Math.max(PAD.l, PAD.r);
   var KD_H = 62, KD_GAP = 8; // 成交量下方的KD指標區
   var volH = Math.floor((H-PAD.t-PAD.b-KD_H-KD_GAP)*0.20);
   var kH = H-PAD.t-PAD.b-volH-6-KD_H-KD_GAP;
@@ -3577,28 +3578,13 @@ function drawKChart(canvas, data){
   }
   var _kRefRects = [];
   if(lastCandle){
-    // V3_15_341：最後一根K棒的高點（紅虛線）＋低點（綠虛線），數字標在左側
+    // 最後一根K棒的高點（紅虛線）＋低點（綠虛線），數字寫在右側價格欄
     ctx.save();
-    ctx.font='bold 16px sans-serif';
-    var candleX = px(n-1);
-    var lblBg = isLightTheme ? 'rgba(238,240,243,0.92)' : 'rgba(13,17,23,0.85)';
-    function refLine(val, color, labelAbove){
-      var y = py(val);
-      var txt = val.toFixed(val<10?2:1);
-      var tw = ctx.measureText(txt).width;
-      ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
-      ctx.setLineDash([4,3]);
-      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(candleX, y); ctx.stroke();
-      ctx.setLineDash([]); ctx.globalAlpha = 1;
-      var lx = PAD.l + 4;
-      var ly = labelAbove ? y - 6 : y + 19;   // 高點數字在線上方、低點數字在線下方，兩個不會疊在一起
-      ctx.fillStyle = lblBg; ctx.fillRect(lx-4, ly-14, tw+8, 18);
-      ctx.fillStyle = color; ctx.textAlign = 'left';
-      ctx.fillText(txt, lx, ly);
-      _kRefRects.push({x:lx-4, y:ly-14, w:tw+8, h:18}); // 給型態標籤避開
-    }
-    refLine(lastCandle.h, '#f85149', true);
-    refLine(lastCandle.l, '#3fb950', false);
+    [[lastCandle.h,'#f85149'],[lastCandle.l,'#3fb950']].forEach(function(a){
+      var y = py(a[0]);
+      ctx.strokeStyle = a[1]; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85; ctx.setLineDash([4,3]);
+      ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W-PAD.r, y); ctx.stroke();
+    });
     ctx.restore();
   }
   // 自動趨勢線（壓力線＝上緣、支撐線＝下緣），只畫在K棒區，延伸到最右邊
@@ -3620,34 +3606,47 @@ function drawKChart(canvas, data){
     ctx.beginPath(); ctx.moveTo(x,py(d.h)); ctx.lineTo(x,oy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x,cy+bh); ctx.lineTo(x,py(d.l)); ctx.stroke();
   });
-  // 右側價格欄：現價（實心底）固定在自己的價位，壓力／支撐撞到時往旁邊讓，彼此不重疊
+  // 右欄＝最後一根的高／現價(實心底)／低；左欄＝壓力／支撐（趨勢線延伸到最後一根的價位）
   function drawPriceGutter(){
     if(!lastCandle) return;
     var fmtP = function(v){ return v.toFixed(v<10?2:1); };
-    var gx = W-PAD.r+3, gw = PAD.r-5, gh = 18, yMin = PAD.t+gh/2, yMax = PAD.t+kH-gh/2;
-    var clampY = function(y){ return Math.max(yMin, Math.min(yMax, y)); };
+    var gh = 18, gap = gh+2, yMin = PAD.t+gh/2, yMax = PAD.t+kH-gh/2;
     var prev = n>1 ? show[n-2].c : lastCandle.o;
     var pc = lastCandle.c > prev ? '#da3633' : lastCandle.c < prev ? '#238636' : '#6e7681';
-    var items = [{txt:fmtP(lastCandle.c), v:lastCandle.c, col:pc, solid:true}];
-    if(typeof tl!=='undefined' && tl){
-      var add = function(L, name, col){ if(L){ var v=_kTrendValAt(L, n-1); items.push({txt:name+' '+fmtP(v), v:v, col:col}); } };
-      add(tl.upper, '壓', '#f85149'); add(tl.lower, '撐', '#3fb950');
-    }
-    // 一定照價格高低由上往下排（支撐不會跑到現價上面），太近就撐開，超出底部就整疊往上推
-    items.sort(function(a,b){ return b.v-a.v; });
-    var gap = gh+2, k;
-    for(k=0; k<items.length; k++){ items[k].y = clampY(py(items[k].v)); if(k && items[k].y < items[k-1].y+gap) items[k].y = items[k-1].y+gap; }
-    for(k=items.length-1; k>=0; k--) items[k].y = Math.min(items[k].y, k===items.length-1 ? yMax : items[k+1].y-gap);
+    var drawCol = function(items, gx, gw, isLeft){ // items 已由高到低；太近就撐開，超出底部就整疊往上推
+      var k;
+      for(k=0; k<items.length; k++){ items[k].y = Math.max(yMin, Math.min(yMax, py(items[k].v))); if(k && items[k].y < items[k-1].y+gap) items[k].y = items[k-1].y+gap; }
+      for(k=items.length-1; k>=0; k--) items[k].y = Math.min(items[k].y, k===items.length-1 ? yMax : items[k+1].y-gap);
+      if(isLeft) items.forEach(function(it){ // 蓋到的刻度數字整個清掉，不要只露出半截
+        for(var gi=0; gi<5; gi++){ var gy=py(lo+(hi-lo)*gi/4); if(Math.abs(gy-it.y) < 17) ctx.clearRect(0, gy-8, PAD.l-1, 15); }
+      });
+      items.forEach(function(it){
+        var y = Math.round(it.y);
+        ctx.fillStyle = it.solid ? it.col : (isLightTheme ? '#ffffff' : '#0d1117');
+        ctx.fillRect(gx, y-gh/2, gw, gh);
+        if(!it.solid){ ctx.strokeStyle = it.col; ctx.lineWidth = 1; ctx.strokeRect(gx+0.5, y-gh/2+0.5, gw-1, gh-1); }
+        ctx.fillStyle = it.solid ? '#ffffff' : it.col;
+        ctx.fillText(it.txt, Math.round(gx+gw/2), y+1);
+      });
+    };
     ctx.save();
-    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    items.forEach(function(it){
-      var y = Math.round(it.y);
-      ctx.fillStyle = it.solid ? it.col : (isLightTheme ? '#ffffff' : '#0d1117');
-      ctx.fillRect(gx, y-gh/2, gw, gh);
-      if(!it.solid){ ctx.strokeStyle = it.col; ctx.lineWidth = 1; ctx.strokeRect(gx+0.5, y-gh/2+0.5, gw-1, gh-1); }
-      ctx.fillStyle = it.solid ? '#ffffff' : it.col;
-      ctx.fillText(it.txt, Math.round(gx+gw/2), y+1);
-    });
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.setLineDash([]);
+    drawCol([
+      {txt:'高 '+fmtP(lastCandle.h), v:lastCandle.h, col:'#f85149'},
+      {txt:fmtP(lastCandle.c), v:lastCandle.c, col:pc, solid:true},
+      {txt:'低 '+fmtP(lastCandle.l), v:lastCandle.l, col:'#3fb950'}
+    ], W-PAD.r+3, PAD.r-5, false);
+    if(typeof tl!=='undefined' && tl){
+      var L = [];
+      [[tl.upper,'壓','#f85149'],[tl.lower,'撐','#3fb950']].forEach(function(a){
+        if(!a[0]) return;
+        var v = _kTrendValAt(a[0], n-1);
+        if(v<lo || v>hi) return; // 超出圖的價格範圍就不標（上方文字說明仍會顯示）
+        L.push({txt:a[1]+' '+fmtP(v), v:v, col:a[2]});
+      });
+      L.sort(function(a,b){ return b.v-a.v; });
+      drawCol(L, 1, PAD.l-5, true);
+    }
     ctx.restore();
   }
   // 成交量顏色同步
