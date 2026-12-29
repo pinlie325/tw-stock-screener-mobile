@@ -163,7 +163,8 @@ body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:var(--bg-page)
   .card-avg{font-size:11px}
 }
 .card{background:var(--bg-page);border:1px solid var(--border);border-radius:10px;padding:14px 11px;cursor:pointer;transition:border-color .15s;overflow-x:hidden;max-width:100%;box-sizing:border-box;position:relative}
-body.has-return .cards{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+.card.shot .card-cam,.card.shot .yf-close,.card.shot .card-cnyes,.card.shot .card-line{display:none!important}
+body.has-return .cards{padding-bottom:calc(114px + env(safe-area-inset-bottom))}
 .card.capturing{outline:2px solid #58a6ff}
 .card-cam{background:none;border:none;font-size:14px;cursor:pointer;padding:0;line-height:1;opacity:0.5}
 .private-note-btn{position:absolute;top:0;left:0;width:0;height:0;border-style:solid;border-width:18px 18px 0 0;border-color:var(--border) transparent transparent transparent;cursor:pointer;z-index:3;border-top-left-radius:10px;transition:border-color .15s;background:none;padding:0;outline:none;appearance:none;box-sizing:content-box;}
@@ -956,8 +957,8 @@ function adminRemoveUser(email){
 </script>
 
 <!-- BOTTOM BAR：跟上方header一樣是整條橫幅背景，不是懸浮圓形按鈕。👤跟🚪只有登入後才會顯示，▲用grid固定在正中間 -->
-<!-- 返回大戶籌碼：原本是浮在圖上的圓鈕，會擋到K線圖，改成貼在底部選單上方的一整條。從大戶籌碼趨勢表點個股跳過來後才會顯示，點一下就直接回到原本選到的分區 -->
-<button id="report-return-fab" onclick="_reportReturnClick()" style="display:none;position:fixed;left:0;right:0;bottom:62px;z-index:850;background:var(--bg-panel);border:none;border-top:1px solid var(--border);color:#58a6ff;height:38px;padding:0 12px;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:700;white-space:nowrap;box-sizing:border-box;"></button>
+<!-- 返回大戶籌碼：原本是浮在圖上的圓鈕，會擋到K線圖，改成底部選單上方留一條空間放按鈕，樣式跟截圖模式的「離開」「匯出」一致。從大戶籌碼趨勢表點個股跳過來後才會顯示，點一下就直接回到原本選到的分區 -->
+<div id="report-return-fab" style="display:none;position:fixed;left:0;right:0;bottom:62px;z-index:850;background:var(--bg-page);height:48px;align-items:center;justify-content:center;box-sizing:border-box;"><button onclick="_reportReturnClick()" style="background:#1f6feb;border:none;border-radius:20px;color:#fff;width:180px;height:36px;padding:0 12px;cursor:pointer;font-size:13px;font-weight:700;box-shadow:0 2px 10px #0006;white-space:nowrap;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;"></button></div>
 
 <div class="bbar" id="bbar">
   <button id="logout-btn" onclick="doLogout()" style="display:none;background:var(--bg-panel-alt);border:1px solid var(--border);border-radius:10px;color:#f85149;width:50px;height:50px;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;box-sizing:border-box;" title="登出">
@@ -2769,11 +2770,12 @@ function exportCardReport(cardEl, btn){
   if(!cardEl) return;
   // 暫時改成手機寬度
   var oldStyle = {w:cardEl.style.width, max:cardEl.style.maxWidth, min:cardEl.style.minWidth, flex:cardEl.style.flex};
-  var narrowed = false, untidy = null;
+  var narrowed = false, untidy = null, wasShot = false;
   var restore = function(){
     if(untidy){ untidy(); untidy = null; }
     if(!narrowed) return; narrowed = false;
     cardEl.style.width = oldStyle.w; cardEl.style.maxWidth = oldStyle.max; cardEl.style.minWidth = oldStyle.min; cardEl.style.flex = oldStyle.flex;
+    if(wasShot){ wasShot = false; if(_screenshotModeOn) cardEl._shotUndo = _reportTidy(cardEl); } // 寬度還原後，再回到截圖模式的版面
     _reportRedrawCharts(cardEl, null);
   };
   var oldTxt = btn ? btn.textContent : '';
@@ -2788,6 +2790,7 @@ function exportCardReport(cardEl, btn){
     cardEl.style.width = Math.min(cardEl.offsetWidth, REPORT_CSS_W)+'px';
     cardEl.style.maxWidth = 'none'; cardEl.style.minWidth = '0'; cardEl.style.flex = 'none';
     narrowed = true;
+    if(cardEl._shotUndo){ cardEl._shotUndo(); cardEl._shotUndo = null; wasShot = true; } // 截圖模式已整理過：先還原，再用報告的寬度重新整理
     untidy = _reportTidy(cardEl);
     _reportRedrawCharts(cardEl, REPORT_SCALE);
     return new Promise(function(r){ requestAnimationFrame(function(){ requestAnimationFrame(r); }); });
@@ -2866,6 +2869,10 @@ function cardScreenshot(e, el) {
   var savedCardsPadBottom = cardsEl2 ? cardsEl2.style.paddingBottom : '';
   if (cardsEl2) cardsEl2.style.paddingBottom = '70px';
 
+  // 跟匯出報告同一套整理：拿掉操作用的按鈕、📷換成近20日%、日週按鈕換成小字
+  el.classList.add('shot');
+  el._shotUndo = _reportTidy(el);
+
   // 捲到最頂
   window.scrollTo(0, 0);
 
@@ -2889,6 +2896,8 @@ function cardScreenshot(e, el) {
   document.body.appendChild(expBtn);
   tip.onclick = function() {
     _screenshotModeOn = false;
+    if (el._shotUndo) { el._shotUndo(); el._shotUndo = null; }
+    el.classList.remove('shot');
     if (expBtn.parentNode) expBtn.parentNode.removeChild(expBtn);
     hidden.forEach(function(item) { item.el.style.display = item.disp; });
     document.body.style.paddingTop = savedPadding;
@@ -3563,13 +3572,17 @@ function _kMarketHint(c, s, sp, m, tl, last, sName, isAdm){
   if([c,s,sp,m].some(function(v){ return v===null || v===undefined; })) return '';
   var f = function(v){ return v.toFixed(v<10?2:1); };
   var line = function(col, head, body){ return '<b style="color:'+col+'">💡 '+head+'</b>：'+body; };
+  var u = tl && tl.upper ? _kTrendValAt(tl.upper, last) : null, d = tl && tl.lower ? _kTrendValAt(tl.lower, last) : null, body;
+  // 均線方向和趨勢線的突破／跌破相反時，要一起講，不能一行說突破、一行說失守
   if(c>s && s>sp && c>m && s>m){
+    if(d!==null && c<d) return line('#d29922', '多頭中的回檔', '剛跌破支撐 '+f(d)+'，重點看 '+sName+'（'+f(s)+'）有沒有守住');
     var up = Math.round((c/s-1)*100);
     return line('#f85149', '多頭走勢', '重點看 '+sName+'（'+f(s)+'）有沒有守住'+(up>=15?'，目前已高出 '+up+'%':''));
   }
-  if(c<s && s<sp && c<m && s<m)
+  if(c<s && s<sp && c<m && s<m){
+    if(u!==null && c>u) return line('#d29922', '空頭中的反彈', '剛突破壓力 '+f(u)+'，但還在 '+sName+'（'+f(s)+'）下面，要站上才算轉強');
     return line('#3fb950', '空頭走勢', '支撐容易失守，先看體質（'+(isAdm?'ROE、營收':'營收')+'）');
-  var u = tl && tl.upper ? _kTrendValAt(tl.upper, last) : null, d = tl && tl.lower ? _kTrendValAt(tl.lower, last) : null, body;
+  }
   if(u!==null && c>u) body = '剛突破壓力 '+f(u)+'，看能不能站穩';
   else if(d!==null && c<d) body = '剛跌破支撐 '+f(d)+'，留意會不會續弱';
   else if(u!==null && d!==null) body = '留意壓力 '+f(u)+'、支撐 '+f(d);
@@ -8655,7 +8668,7 @@ function _showReportReturnFab(label, fn){
   if(el){
     var bb = document.getElementById('bbar');
     el.style.bottom = ((bb && bb.offsetHeight) || 62)+'px'; // 緊貼底部選單（含iPhone／iPad底部安全區）
-    el.textContent = '↩ '+label; el.style.display = 'flex';
+    el.firstElementChild.textContent = '↩ '+label; el.style.display = 'flex';
     document.body.classList.add('has-return');
   }
 }
