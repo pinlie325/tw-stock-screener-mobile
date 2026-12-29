@@ -2570,7 +2570,7 @@ function render(){
   var scrollY = cardsEl ? cardsEl.scrollTop : 0; // 記住捲動位置
   var data=getFilt().slice();
   data.sort(function(a,b){
-    var av=sk==='rsq'?_rsqSortVal(a.code):a[sk],bv=sk==='rsq'?_rsqSortVal(b.code):b[sk];
+    var av=_skVal(a),bv=_skVal(b);
     if(av===null&&bv===null)return 0;
     if(av===null)return 1;if(bv===null)return -1;
     if(typeof av==='string')return sd==='a'?av.localeCompare(bv,'zh-TW'):bv.localeCompare(av,'zh-TW');
@@ -5841,7 +5841,7 @@ function _bindHeatTileClicks(data){
 function _filteredSortedData(){
   var data = getFilt().slice();
   data.sort(function(a,b){
-    var av=a[sk], bv=b[sk];
+    var av=_skVal(a), bv=_skVal(b);
     if(av===null&&bv===null)return 0;
     if(av===null)return 1; if(bv===null)return -1;
     return sd==='d'?bv-av:av-bv;
@@ -6056,7 +6056,7 @@ function _showImagePreview(cv, fname, label){
 function showCompactList(){
   var data = getFilt().slice();
   data.sort(function(a,b){
-    var av=a[sk], bv=b[sk];
+    var av=_skVal(a), bv=_skVal(b);
     if(av===null&&bv===null)return 0;
     if(av===null)return 1; if(bv===null)return -1;
     return sd==='d'?bv-av:av-bv;
@@ -7737,9 +7737,9 @@ var _rsqLoading = null;
 var rsqFilter = '';      // '' / 'A' / 'B' / 'C' / 'D'
 var _rsqRowOpen = false;
 var RSQ_TYPES = {
-  A:{e:'🔥', lbl:'全面強勢',     c:'#f85149', bg:'#f8514922', desc:'排名≥80，5／10／20／60日全部贏過大盤'},
-  B:{e:'⚡', lbl:'強勢但有雜音', c:'#ff7b39', bg:'#ff7b3922', desc:'排名≥80，但至少一個週期沒有贏過大盤'},
-  C:{e:'🌱', lbl:'剛轉強',       c:'#d29922', bg:'#d2992222', desc:'排名<80，5日和10日贏過大盤，20日還沒有'},
+  A:{e:'🔥', lbl:'全面強勢',     c:'#f85149', bg:'#f8514922', desc:'排名≥80，5／10／20／60日相對強度都是正的'},
+  B:{e:'⚡', lbl:'強勢但有雜音', c:'#ff7b39', bg:'#ff7b3922', desc:'排名≥80，但至少一個週期的相對強度不是正的'},
+  C:{e:'🌱', lbl:'剛轉強',       c:'#d29922', bg:'#d2992222', desc:'排名21～79，5日和10日已轉正，20日還沒轉正'},
   D:{e:'⚠️', lbl:'弱勢',         c:'#3fb950', bg:'#3fb95022', desc:'排名≤20'}
 };
 function _rsqTypeOf(x){
@@ -7753,6 +7753,8 @@ function _rsqGet(code){ return RSQ_DATA ? (RSQ_DATA.byCode[code]||null) : null; 
 function _rsqType(code){ var x=_rsqGet(code); return x ? x.type : ''; }
 // 排名相同時用加權分數分先後
 function _rsqSortVal(code){ var x=_rsqGet(code); return x ? x.rank + (x.score||0)/10000 : null; }
+// 目前排序欄位的值（主頁、精簡清單、匯出共用）
+function _skVal(s){ return sk==='rsq' ? _rsqSortVal(s.code) : s[sk]; }
 function _buildRsqData(d){
   var byCode={}, cnt={A:0,B:0,C:0,D:0}, n=0;
   (d.rows||[]).forEach(function(r){
@@ -7819,7 +7821,7 @@ function _rsqLineHtml(code){
     +'<div style="display:flex;flex-wrap:wrap;gap:2px 10px;"><span style="color:var(--text-secondary)">💪 短線RS <b style="color:'+t.c+'">'+Math.round(x.rank)+(t.lbl?' '+t.e+t.lbl:'')+'</b></span>'
     +'<span class="rsq-arrow" style="color:var(--text-dim)">▾</span></div>'
     +'<div class="rsq-detail" style="display:none;padding:2px 0 4px;">'+bars
-      +'<div style="font-size:12px;color:var(--text-dim);margin-top:5px;">贏過大盤的幅度(%)，資料日 '+_rsqDateLabel()+'，'+RSQ_DATA.n+' 檔互相比較</div></div></div>';
+      +'<div style="font-size:12px;color:var(--text-dim);margin-top:5px;">各週期相對強度，資料日 '+_rsqDateLabel()+'，'+RSQ_DATA.n+' 檔互相比較</div></div></div>';
 }
 function _rsqToggleLine(el){
   var d=el.querySelector('.rsq-detail'), open=d.style.display==='none';
