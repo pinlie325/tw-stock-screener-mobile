@@ -163,6 +163,7 @@ body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:var(--bg-page)
   .card-avg{font-size:11px}
 }
 .card{background:var(--bg-page);border:1px solid var(--border);border-radius:10px;padding:14px 11px;cursor:pointer;transition:border-color .15s;overflow-x:hidden;max-width:100%;box-sizing:border-box;position:relative}
+body.has-return .cards{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .card.capturing{outline:2px solid #58a6ff}
 .card-cam{background:none;border:none;font-size:14px;cursor:pointer;padding:0;line-height:1;opacity:0.5}
 .private-note-btn{position:absolute;top:0;left:0;width:0;height:0;border-style:solid;border-width:18px 18px 0 0;border-color:var(--border) transparent transparent transparent;cursor:pointer;z-index:3;border-top-left-radius:10px;transition:border-color .15s;background:none;padding:0;outline:none;appearance:none;box-sizing:content-box;}
@@ -955,8 +956,8 @@ function adminRemoveUser(email){
 </script>
 
 <!-- BOTTOM BAR：跟上方header一樣是整條橫幅背景，不是懸浮圓形按鈕。👤跟🚪只有登入後才會顯示，▲用grid固定在正中間 -->
-<!-- 返回大戶籌碼浮檔鈕：從大戶籌碼趨勢表點個股跳過來後才會顯示，點一下就直接回到原本選到的分區 -->
-<button id="report-return-fab" onclick="_reportReturnClick()" style="display:none;position:fixed;right:14px;bottom:70px;z-index:850;background:#1f6feb;border:none;border-radius:20px;color:#fff;width:180px;height:36px;padding:0 12px;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:13px;font-weight:700;box-shadow:0 2px 10px #0006;white-space:nowrap;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;"></button>
+<!-- 返回大戶籌碼：原本是浮在圖上的圓鈕，會擋到K線圖，改成貼在底部選單上方的一整條。從大戶籌碼趨勢表點個股跳過來後才會顯示，點一下就直接回到原本選到的分區 -->
+<button id="report-return-fab" onclick="_reportReturnClick()" style="display:none;position:fixed;left:0;right:0;bottom:62px;z-index:850;background:var(--bg-panel);border:none;border-top:1px solid var(--border);color:#58a6ff;height:38px;padding:0 12px;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:700;white-space:nowrap;box-sizing:border-box;"></button>
 
 <div class="bbar" id="bbar">
   <button id="logout-btn" onclick="doLogout()" style="display:none;background:var(--bg-panel-alt);border:1px solid var(--border);border-radius:10px;color:#f85149;width:50px;height:50px;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;box-sizing:border-box;" title="登出">
@@ -2635,17 +2636,15 @@ function render(){
       +'</div>'
       // 三大法人買賣（V3_15_332：放在「即時」列下方、收盤價上方；RS 比卡片晚到時由 _applyRsToCards 補上）
       +'<div class="card-inst admin-only" data-inst-code="'+s.code+'">'+_instLineHtml(s.code)+_vgLineHtml(s.code)+_rsqLineHtml(s.code)+'</div>'
-      +'<div class="card-price" style="margin-bottom:2px">'
-        +'<span class="card-close" style="color:'+(s.volume!==null&&s.close!==null?(s.volume>s.close?'#f85149':s.volume<s.close?'#3fb950':'var(--text-primary)'):'var(--text-primary)')+'">'+(s.volume!==null?s.volume.toLocaleString():'--')+'</span>'
-        +(s.news?'<span class="card-news" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">📰 '+s.news+'</span>':'')
-        +'<a class="card-cnyes" style="margin-left:auto" href="https://www.cmoney.tw/forum/stock/'+s.code+'" target="_blank" onclick="event.stopPropagation()">CM</a>'
-        +'<button class="card-line" style="background:#1f6feb22;border-color:#58a6ff;color:#58a6ff;cursor:pointer;" onclick="event.stopPropagation();openValuationTool(\''+s.code+'\')">🎯評估</button>'
-      +'</div>'
       +'<div class="card-price" style="margin-bottom:6px">'
+        +'<span class="card-close" style="color:'+(s.volume!==null&&s.close!==null?(s.volume>s.close?'#f85149':s.volume<s.close?'#3fb950':'var(--text-primary)'):'var(--text-primary)')+'">'+(s.volume!==null?s.volume.toLocaleString():'--')+'</span>'
         +'<button class="card-cam" style="margin-right:2px" onclick="event.stopPropagation();toggleFavorite(\''+s.code+'\',\''+s.name.replace(/'/g,"\\'")+'\',this)">'+(favMap[s.code]?'❤️':'🤍')+'</button>'
         +(s.close!==null?'<span class="card-avg">昨收 <span>'+s.close.toFixed(1)+'</span></span>':'')
         +(s.avg!==null?'<span class="card-avg">均價 <span>'+s.avg.toFixed(1)+'</span></span>':'')
+        +'<a class="card-cnyes" style="margin-left:auto" href="https://www.cmoney.tw/forum/stock/'+s.code+'" target="_blank" onclick="event.stopPropagation()">CM</a>'
+        +'<button class="card-line" style="background:#1f6feb22;border-color:#58a6ff;color:#58a6ff;cursor:pointer;" onclick="event.stopPropagation();openValuationTool(\''+s.code+'\')">🎯評估</button>'
       +'</div>'
+      +(s.news?'<div class="card-price" style="margin-bottom:6px"><span class="card-news" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">📰 '+s.news+'</span></div>':'')
       +'<div class="card-grid'+(s._rsOnly?' rs-only':'')+'">'
 
         +(function(){var bias=s.pct!==null?s.pct:null;var biasc=bias!==null?(bias>0?'up':bias<0?'dn':''):'';return '<div class="cg-item"><div class="cg-lbl">漲跌幅%</div><div class="cg-val '+biasc+'">'+(bias!==null?((bias>0?'+':'')+bias.toFixed(1)):'--')+'</div></div>';})()
@@ -2870,13 +2869,12 @@ function cardScreenshot(e, el) {
   // 捲到最頂
   window.scrollTo(0, 0);
 
-  // 截圖模式底部列(bbar)被隱藏了，「返回OO報表」浮動鈕原本是抓bbar上方留的70px位置，
-  // 這時候底下空了一截、鈕會懸空；截圖模式時讓它跟提示banner一起往下貼到底部，離開時再還原原本高度。
+  // 截圖模式時「返回OO」那一條先收起來，不擋到離開／匯出按鈕，離開後再顯示
   var reportFab = document.getElementById('report-return-fab');
   var reportFabHadCustomBottom = false;
   if (reportFab && reportFab.style.display !== 'none' && getComputedStyle(reportFab).display !== 'none') {
     reportFabHadCustomBottom = true;
-    reportFab.style.bottom = '14px';
+    reportFab.style.display = 'none';
   }
 
   // 顯示提示 banner（左下角小按鈕，不蓋卡片）
@@ -2887,8 +2885,6 @@ function cardScreenshot(e, el) {
   var expBtn = document.createElement('div');
   expBtn.style.cssText = 'position:fixed;right:14px;bottom:14px;background:#8957e5;color:#fff;font-size:13px;font-weight:700;width:180px;height:36px;padding:0 12px;overflow:hidden;border-radius:20px;z-index:9999;font-family:sans-serif;white-space:nowrap;box-shadow:0 2px 10px #0006;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;';
   expBtn.textContent = '🖼️ 匯出報告圖片';
-  // 從大戶籌碼／營收等報表點進來時，右下角已經有「返回OO」浮動鈕，匯出鈕改疊在它上方，避免擠在一起
-  if (reportFabHadCustomBottom) expBtn.style.bottom = '60px';
   expBtn.onclick = function(){ exportCardReport(el, expBtn); };
   document.body.appendChild(expBtn);
   tip.onclick = function() {
@@ -2897,7 +2893,7 @@ function cardScreenshot(e, el) {
     hidden.forEach(function(item) { item.el.style.display = item.disp; });
     document.body.style.paddingTop = savedPadding;
     if (cardsEl2) cardsEl2.style.paddingBottom = savedCardsPadBottom;
-    if (reportFabHadCustomBottom) reportFab.style.bottom = '70px';
+    if (reportFabHadCustomBottom) reportFab.style.display = _reportReturnPending ? 'flex' : 'none';
     document.body.removeChild(tip);
     // 還原捲動位置
     setTimeout(function(){ window.scrollTo(0, savedScroll); adjustPadding(); }, 30);
@@ -8656,13 +8652,19 @@ function _showReportReturnFab(label, fn){
   _reportReturnPending = true;
   _reportReturnFn = fn;
   var el = document.getElementById('report-return-fab');
-  if(el){ el.textContent = '↩ '+label; el.style.display = 'flex'; }
+  if(el){
+    var bb = document.getElementById('bbar');
+    el.style.bottom = ((bb && bb.offsetHeight) || 62)+'px'; // 緊貼底部選單（含iPhone／iPad底部安全區）
+    el.textContent = '↩ '+label; el.style.display = 'flex';
+    document.body.classList.add('has-return');
+  }
 }
 function _hideReportReturnFab(){
   _reportReturnPending = false;
   _reportReturnFn = null;
   var el = document.getElementById('report-return-fab');
   if(el) el.style.display = 'none';
+  document.body.classList.remove('has-return');
 }
 function _reportReturnClick(){
   var fn = _reportReturnFn;
