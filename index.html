@@ -3376,7 +3376,8 @@ function _drawTrendLabels(o, shp){
   var used = (o.avoid || []).slice(); // 已經畫過的標籤範圍（含左側高低點數字），後面的標籤避開，不要疊在一起
   var hit = function(r){ return used.some(function(u){ return r.x < u.x+u.w && r.x+r.w > u.x && r.y < u.y+u.h && r.y+r.h > u.y; }); };
   ctx.save();
-  ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
+  var edge = o.gutter ? 3 : 0; // 有價格欄時，右邊有3px空隙可以用，突破／跌破箭頭才不會被切掉
+  ctx.beginPath(); ctx.rect(R.x, R.y, R.w+edge, R.h); ctx.clip();
   ctx.textBaseline = 'middle';
   // 型態名稱徽章：依序試左上、右上偏中、左下、中間上方、中間下方，找一個不壓到K棒和其他數字的位置
   var hitCandle = function(r){
@@ -3442,14 +3443,16 @@ function _drawTrendLabels(o, shp){
       if(!out) break; startJ = j; j--;
     }
     if(startJ < 0) return;
-    var x = o.X(startJ);
+    var x = Math.max(R.x+5, Math.min(R.x+R.w+edge-5, o.X(startJ))); // 箭頭半寬5px，整個留在圖內
     if(above){
-      var y = o.Y(show[startJ].h) - 6;
+      var y = Math.max(R.y+9, o.Y(show[startJ].h) - 6);
       ctx.fillStyle = '#f85149'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-5, y-8); ctx.lineTo(x+5, y-8); ctx.closePath(); ctx.fill();
+      used.push({x:x-6, y:y-9, w:12, h:10}); // 文字標籤避開箭頭
       pill('▲ 突破', x, y-19, '#f85149', 'center', -1);
     } else {
-      var y2 = o.Y(show[startJ].l) + 6;
+      var y2 = Math.min(R.y+R.h-9, o.Y(show[startJ].l) + 6);
       ctx.fillStyle = '#3fb950'; ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x-5, y2+8); ctx.lineTo(x+5, y2+8); ctx.closePath(); ctx.fill();
+      used.push({x:x-6, y:y2-1, w:12, h:10});
       pill('▼ 跌破', x, y2+19, '#3fb950', 'center', 1);
     }
   };
