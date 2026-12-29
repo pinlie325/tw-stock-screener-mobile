@@ -3311,7 +3311,16 @@ function _kTrendLines(show){
     var a = h[best], b = h[best+1];
     return {i1:a.x, y1:a.y, i2:b.x, y2:b.y, slope:(b.y-a.y)/(b.x-a.x)};
   }
-  return {upper:pick(hull(ph,true)), lower:pick(hull(pl,false))};
+  var up = pick(hull(ph,true)), dn = pick(hull(pl,false));
+  // 兩條線在最新一根之前已經交叉（支撐≥壓力）＝型態走完了，只留一條：
+  // 收在兩線之上留壓力線（看突破），收在兩線之下留支撐線（看跌破），夾在中間留轉折點比較新的那條
+  if(up && dn){
+    var uN = up.y1+up.slope*(n-1-up.i1), dN = dn.y1+dn.slope*(n-1-dn.i1), cN = show[n-1].c;
+    if(dN >= uN){
+      if(cN > dN) dn = null; else if(cN < uN) up = null; else if(up.i2 >= dn.i2) dn = null; else up = null;
+    }
+  }
+  return {upper:up, lower:dn};
 }
 function _kTrendValAt(L, i){ return L.y1 + L.slope*(i-L.i1); }
 // 型態分類：name＝圖上徽章用短名、full＝說明文字、bias＝偏多(up)／偏空(down)／中性(flat)，決定型態區塊底色
