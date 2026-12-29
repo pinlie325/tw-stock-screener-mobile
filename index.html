@@ -2792,7 +2792,7 @@ function exportCardReport(cardEl, btn){
     return new Promise(function(r){ requestAnimationFrame(function(){ requestAnimationFrame(r); }); });
   }).then(function(){
     return window.html2canvas(cardEl, {backgroundColor: bgPage, scale: REPORT_SCALE, useCORS: true, logging: false,
-      ignoreElements: function(n){ return n.classList && ['card-cam','yf-close','card-cnyes','card-line'].some(function(c){ return n.classList.contains(c); }); }});
+      ignoreElements: function(n){ return n.classList && ['card-cam','yf-close','card-cnyes','card-line','k-cross'].some(function(c){ return n.classList.contains(c); }); }});
   }).then(function(cardCv){
     restore();
     var S = REPORT_SCALE, pad = 8*S, headH = 44*S, footH = 26*S;
@@ -3143,13 +3143,11 @@ function yfSetRange(code, interval, btn){
   var wrap=document.getElementById('yf-'+code);
   if(wrap) wrap.querySelectorAll('.yf-int').forEach(function(b){b.classList.remove('on');});
   btn.classList.add('on');
-  kOffset=0; // 重置偏移
   tvLoad(code, interval);
 }
 
 function setKBars(n, btn){
   kBars=n;
-  kOffset=0; // 重置偏移
   // 更新所有 kbar 按鈕狀態
   document.querySelectorAll('.yf-kbar').forEach(function(b){b.classList.remove('on');});
   btn.classList.add('on');
@@ -3293,7 +3291,7 @@ function calcMA(data, n){
 
 var CHART_H=350; // 原本280，加了下方KD指標區(約70px)
 var kBars=60; // 預設顯示60根K棒
-var kOffset=0; // 往左偏移的K棒數（0=最新）
+// 往左偏移的K棒數記在每張圖自己的 canvas._off（0=最新）：原本共用一個變數，拖過A股再開B股會停在過去的日期
 // ── 自動趨勢線：找出畫面上K棒的轉折高點／低點，用「上緣、下緣的外框線」連成壓力線與支撐線，
 //    再依兩條線的斜率判斷型態（上升通道、下降通道、收斂三角、楔形…），並提示目前是否突破／跌破 ──
 var kTrendOn = true;
@@ -3605,7 +3603,8 @@ function drawKChart(canvas, data){
   var maShortN = isWeekly ? 20 : 13;
   var ma13Full = calcMA(data, maShortN);
   var ma60Full = calcMA(data, 60);
-  var end = kOffset>0 ? data.length-kOffset : data.length;
+  var kOff = Math.max(0, Math.min(canvas._off||0, Math.max(0, data.length-kBars)));
+  var end = data.length-kOff, isHist = kOff>0; // isHist＝正在看過去的區間
   var start = Math.max(0, end-kBars);
   var show = data.slice(start, end), n = show.length;
   var ma13Show = ma13Full.slice(start, end);
@@ -3651,7 +3650,12 @@ function drawKChart(canvas, data){
   // 最後一根最高價標示（動態位置，在最高點正上方）
   var lastCandle = show[n-1];
   // 如果K線最後一筆資料不是今天，代表盤中還沒更新，加提示避免誤會成即時價
-  if(lastCandle && (lastCandle.live || lastCandle.liveMerged)){
+  if(isHist && lastCandle){
+    ctx.save();
+    ctx.fillStyle='#d29922'; ctx.font='bold 11px sans-serif'; ctx.textAlign='right';
+    ctx.fillText('⏪ 過去的走勢（到 '+lastCandle.d+'）', W-8, 12);
+    ctx.restore();
+  } else if(lastCandle && (lastCandle.live || lastCandle.liveMerged)){
     ctx.save();
     ctx.fillStyle='#58a6ff';
     ctx.font='bold 11px sans-serif';
@@ -3705,7 +3709,7 @@ function drawKChart(canvas, data){
     var fmtP = function(v){ return v.toFixed(v<10?2:1); };
     var gh = 18, gap = gh+2, yMin = PAD.t+gh/2, yMax = PAD.t+kH-gh/2;
     var prev = n>1 ? show[n-2].c : lastCandle.o;
-    var pc = lastCandle.c > prev ? '#da3633' : lastCandle.c < prev ? '#238636' : '#6e7681';
+    var pc = isHist ? '#6e7681' : lastCandle.c > prev ? '#da3633' : lastCandle.c < prev ? '#238636' : '#6e7681';
     var drawCol = function(items, gx, gw, isLeft){ // items 已由高到低；太近就撐開，超出底部就整疊往上推
       var k;
       for(k=0; k<items.length; k++){ items[k].y = Math.max(yMin, Math.min(yMax, py(items[k].v))); if(k && items[k].y < items[k-1].y+gap) items[k].y = items[k-1].y+gap; }
@@ -3835,7 +3839,8 @@ function drawKChart(canvas, data){
       + (mins>=270 ? '' : '<span style="font-weight:400;font-size:11.5px;color:var(--text-dim);">（比5日均量）</span>') + '</span>';
   })();
   var hintHtml = '';
-  if(data[end-1]) hintHtml = _kMarketHint(data[end-1].c, ma13Full[end-1], ma13Full[end-1-(isWeekly?4:3)], ma60Full[end-1],
+  if(isHist) hintHtml = '<b style="color:#d29922">⏪ 正在看過去的走勢</b>（到 '+(lastCandle?lastCandle.d:'')+'），往左滑回到最新';
+  else if(data[end-1]) hintHtml = _kMarketHint(data[end-1].c, ma13Full[end-1], ma13Full[end-1-(isWeekly?4:3)], ma60Full[end-1],
     kTrendOn && typeof tl!=='undefined' ? tl : null, n-1, isWeekly?'20週線':'MA13', isAdminUser());
   // 圖表上方資訊列：左邊長短線看法、右邊均線數值
   {
@@ -3853,6 +3858,10 @@ function drawKChart(canvas, data){
         + (hintHtml ? '<div style="flex-basis:100%;font-size:13px;color:var(--text-secondary);line-height:1.6;">'+hintHtml+'</div>' : '');
     }
   }
+  // 查價線要用的座標與數值
+  canvas._geo = {W:W, H:H, l:PAD.l, r:PAD.r, t:PAD.t, b:PAD.b, kH:kH, lo:lo, hi:hi, step:step, n:n, show:show, prev0:start>0?data[start-1].c:null,
+    maS:ma13Show, maL:ma60Show, k:kdK, d:kdD, sName:isWeekly?'20週':'MA13', lName:isWeekly?'60週':'MA60', light:isLightTheme};
+  if(canvas._cross) canvas._cross.hide();
   // X軸日期（底部 PAD.b 區域內）
   ctx.fillStyle=colText2; ctx.font='11px sans-serif'; ctx.textAlign='center';
   var step2=Math.max(1,Math.floor(n/6));
@@ -3946,6 +3955,63 @@ function fetchRealTimePrice(code, cardEl){
     .catch(function(e){ _rtStatus('即時報價取得失敗：'+((e&&e.message)||'連線錯誤'), '#f85149'); });
 }
 
+// ── 查價線 ── 電腦：滑鼠移到圖上；手機：點一下圖打開，左右滑動查價，再點一下關閉
+// 畫在另一張透明圖層上，不用重畫整張K線圖；g＝canvas._geo，x,y＝圖內座標
+function _drawCross(ctx, g, x, y){
+  var i = Math.max(0, Math.min(g.n-1, Math.floor((x-g.l)/g.step))), d = g.show[i];
+  if(!d) return;
+  var cx = g.l+(i+0.5)*g.step, cy = Math.max(g.t, Math.min(g.t+g.kH, y));
+  var f = function(v){ return v===null||v===undefined ? '--' : v.toFixed(v<10?2:1); };
+  var line = '#58a6ff', bg = g.light?'rgba(255,255,255,0.95)':'rgba(22,27,34,0.95)', fg = g.light?'#1f2328':'#e6edf3', dim = g.light?'#59636e':'#8b949e';
+  ctx.save();
+  ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
+  ctx.beginPath(); ctx.moveTo(cx, g.t); ctx.lineTo(cx, g.H-g.b); ctx.moveTo(g.l, cy); ctx.lineTo(g.W-g.r, cy); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  // 左邊：游標所在價位；下面：日期
+  ctx.fillStyle = '#1f6feb'; ctx.fillRect(1, cy-9, g.l-5, 18);
+  ctx.fillStyle = '#fff'; ctx.fillText(f(g.hi-(cy-g.t)/g.kH*(g.hi-g.lo)), 1+(g.l-5)/2, cy+1);
+  var dw = ctx.measureText(d.d).width+10, dx = Math.max(1, Math.min(g.W-dw-1, cx-dw/2));
+  ctx.fillStyle = '#1f6feb'; ctx.fillRect(dx, g.H-17, dw, 16);
+  ctx.fillStyle = '#fff'; ctx.fillText(d.d, dx+dw/2, g.H-8.5);
+  // 數值框：放在游標的另一側，不擋到正在看的K棒
+  var pc = i>0 ? g.show[i-1].c : g.prev0, pct = pc ? (d.c/pc-1)*100 : null;
+  var col = function(v){ return !pc || v===pc ? fg : v>pc ? '#f85149' : '#3fb950'; };
+  var rows = [['開',f(d.o),col(d.o)],['高',f(d.h),col(d.h)],['低',f(d.l),col(d.l)],['收',f(d.c),col(d.c)],
+    ['漲跌', pct===null?'--':(pct>0?'+':'')+pct.toFixed(2)+'%', col(d.c)],
+    ['量', d.v>0?Math.round(d.v/1000).toLocaleString()+'張':'--', fg],
+    [g.sName, f(g.maS[i]), '#00bcd4'],[g.lName, f(g.maL[i]), '#f0c040'],
+    ['K / D', Math.round(g.k[i])+' / '+Math.round(g.d[i]), fg]];
+  var bw = 116, rh = 16, bh = rows.length*rh+8, bx = cx > g.l+(g.W-g.l-g.r)/2 ? g.l+4 : g.W-g.r-bw-4, by = g.t+2;
+  ctx.fillStyle = bg; ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = line; ctx.strokeRect(bx+0.5, by+0.5, bw-1, bh-1);
+  ctx.font = '12px sans-serif';
+  rows.forEach(function(a, k){
+    var ry = by+4+rh*k+rh/2+1;
+    ctx.textAlign = 'left'; ctx.fillStyle = dim; ctx.fillText(a[0], bx+7, ry);
+    ctx.textAlign = 'right'; ctx.fillStyle = a[2]; ctx.fillText(a[1], bx+bw-7, ry);
+  });
+  ctx.restore();
+}
+function _kCrossAttach(canvas){
+  var ov = null;
+  var api = canvas._cross = {on:false,
+    show:function(clientX, clientY){
+      var g = canvas._geo; if(!g) return;
+      if(!ov){ ov = document.createElement('canvas'); ov.className = 'k-cross'; canvas.parentElement.appendChild(ov); }
+      if(ov.width!==canvas.width || ov.height!==canvas.height){ ov.width = canvas.width; ov.height = canvas.height; }
+      ov.style.cssText = 'position:absolute;pointer-events:none;left:'+canvas.offsetLeft+'px;top:'+canvas.offsetTop+'px;width:'+canvas.offsetWidth+'px;height:'+canvas.offsetHeight+'px;';
+      var rc = canvas.getBoundingClientRect(), sc = canvas.width/g.W, c = ov.getContext('2d');
+      if(!rc.width) return;
+      c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,ov.width,ov.height); c.setTransform(sc,0,0,sc,0,0);
+      _drawCross(c, g, (clientX-rc.left)*g.W/rc.width, (clientY-rc.top)*g.H/rc.height);
+      api.on = true;
+    },
+    hide:function(){ api.on = false; if(ov) ov.style.display = 'none'; }
+  };
+  return api;
+}
+
 function tvLoad(code, interval, opts){
   // opts.frameId/opts.ns：讓桌面固定圖表面板可以共用這整套抓資料/畫圖/滑動邏輯，
   // 不用複製一份——沒有傳opts時完全比照原本行為（手機卡片內嵌圖表）。
@@ -3998,14 +4064,15 @@ function tvLoad(code, interval, opts){
     var barW = canvas.offsetWidth / kBars;
     var didDrag = false;
     var touchIntent = null; // 'h'=左右拖圖表, 'v'=上下捲頁面, null=還沒判斷
+    var cross = _kCrossAttach(canvas), touchT = 0, lastTouch = 0, tapped = false; // 查價線
 
-    function onDragStart(x){ dragStartX=x; dragOffset=kOffset; didDrag=false; }
+    function onDragStart(x){ dragStartX=x; dragOffset=canvas._off||0; didDrag=false; }
     function onDragMove(x){
       if(dragStartX===null) return;
       var dx = x - dragStartX;  // 反向：往右滑 = 看更早
       if(Math.abs(dx) > 5) didDrag=true;
       var shift = Math.round(dx / barW);
-      kOffset = Math.max(0, Math.min(data.length-kBars, dragOffset+shift));
+      canvas._off = Math.max(0, Math.min(Math.max(0, data.length-kBars), dragOffset+shift));
       drawKChart(canvas, data);
     }
     function onDragEnd(){ dragStartX=null; dragStartY=null; touchIntent=null; }
@@ -4014,6 +4081,7 @@ function tvLoad(code, interval, opts){
     canvas.addEventListener('touchstart', function(e){
       dragStartY = e.touches[0].clientY;
       touchIntent = null;
+      touchT = lastTouch = Date.now();
       onDragStart(e.touches[0].clientX);
     }, {passive:true});
     canvas.addEventListener('touchmove', function(e){
@@ -4029,17 +4097,28 @@ function tvLoad(code, interval, opts){
       if(touchIntent === 'v'){
         return; // 上下滑動：不攔截，讓頁面正常捲動
       }
+      if(touchIntent===null) return; // 手指只是微微晃動，還不算拖曳
       e.preventDefault();
+      if(cross.on){ cross.show(x, y); return; } // 查價線開著時，左右滑是移動查價線
       onDragMove(x);
     }, {passive:false});
-    canvas.addEventListener('touchend',   function(e){ onDragEnd(); });
+    canvas.addEventListener('touchend',   function(e){
+      var t = e.changedTouches && e.changedTouches[0];
+      tapped = !!t && touchIntent===null && Date.now()-touchT < 400; // 輕點：開／關查價線（長按仍是截圖）
+      if(tapped){ if(cross.on) cross.hide(); else cross.show(t.clientX, t.clientY); }
+      lastTouch = Date.now();
+      onDragEnd();
+    });
     // 滑鼠
     canvas.addEventListener('mousedown',  function(e){ onDragStart(e.clientX); });
-    canvas.addEventListener('mousemove',  function(e){ if(e.buttons) onDragMove(e.clientX); });
+    canvas.addEventListener('mousemove',  function(e){
+      if(Date.now()-lastTouch < 1000) return; // 手機輕點後瀏覽器會補送滑鼠事件，忽略
+      if(e.buttons) onDragMove(e.clientX); else cross.show(e.clientX, e.clientY);
+    });
     canvas.addEventListener('mouseup',    onDragEnd);
-    canvas.addEventListener('mouseleave', onDragEnd);
+    canvas.addEventListener('mouseleave', function(){ onDragEnd(); if(Date.now()-lastTouch >= 1000) cross.hide(); });
     // 拖曳後阻止 click 冒泡（避免關閉卡片）
-    canvas.addEventListener('click', function(e){ if(didDrag){ e.stopPropagation(); didDrag=false; } });
+    canvas.addEventListener('click', function(e){ if(didDrag || tapped){ e.stopPropagation(); didDrag=false; tapped=false; } });
   });
 }
 
