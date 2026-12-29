@@ -3704,6 +3704,7 @@ function drawKChart(canvas, data){
     ctx.beginPath(); ctx.moveTo(x,cy+bh); ctx.lineTo(x,py(d.l)); ctx.stroke();
   });
   // 右欄＝最後一根的高／現價(實心底)／低；左欄＝壓力／支撐（趨勢線延伸到最後一根的價位）
+  canvas._tagsL = []; // 左欄壓力／支撐標籤的位置，查價線的價位碰到時先遮掉
   function drawPriceGutter(){
     if(!lastCandle) return;
     var fmtP = function(v){ return v.toFixed(v<10?2:1); };
@@ -3714,6 +3715,7 @@ function drawKChart(canvas, data){
       var k;
       for(k=0; k<items.length; k++){ items[k].y = Math.max(yMin, Math.min(yMax, py(items[k].v))); if(k && items[k].y < items[k-1].y+gap) items[k].y = items[k-1].y+gap; }
       for(k=items.length-1; k>=0; k--) items[k].y = Math.min(items[k].y, k===items.length-1 ? yMax : items[k+1].y-gap);
+      if(isLeft) canvas._tagsL = items.map(function(it){ return it.y; });
       if(isLeft) items.forEach(function(it){ // 蓋到的刻度數字整個清掉，不要只露出半截
         for(var gi=0; gi<5; gi++){ var gy=py(lo+(hi-lo)*gi/4); if(Math.abs(gy-it.y) < 17) ctx.clearRect(0, gy-8, PAD.l-1, 15); }
       });
@@ -3860,7 +3862,8 @@ function drawKChart(canvas, data){
   }
   // 查價線要用的座標與數值
   canvas._geo = {W:W, H:H, l:PAD.l, r:PAD.r, t:PAD.t, b:PAD.b, kH:kH, lo:lo, hi:hi, step:step, n:n, show:show, prev0:start>0?data[start-1].c:null,
-    maS:ma13Show, maL:ma60Show, k:kdK, d:kdD, sName:isWeekly?'20週':'MA13', lName:isWeekly?'60週':'MA60', light:isLightTheme};
+    maS:ma13Show, maL:ma60Show, k:kdK, d:kdD, sName:isWeekly?'20週':'MA13', lName:isWeekly?'60週':'MA60', tagsL:canvas._tagsL,
+    pageBg:(_cs.getPropertyValue('--bg-page')||'').trim() || (isLightTheme?'#ffffff':'#0d1117')};
   if(canvas._cross) canvas._cross.hide();
   // X軸日期（底部 PAD.b 區域內）
   ctx.fillStyle=colText2; ctx.font='11px sans-serif'; ctx.textAlign='center';
@@ -3959,55 +3962,53 @@ function fetchRealTimePrice(code, cardEl){
 // 畫在另一張透明圖層上，不用重畫整張K線圖；g＝canvas._geo，x,y＝圖內座標
 function _drawCross(ctx, g, x, y){
   var i = Math.max(0, Math.min(g.n-1, Math.floor((x-g.l)/g.step))), d = g.show[i];
-  if(!d) return;
-  var cx = g.l+(i+0.5)*g.step, cy = Math.max(g.t, Math.min(g.t+g.kH, y));
+  if(!d) return '';
   var f = function(v){ return v===null||v===undefined ? '--' : v.toFixed(v<10?2:1); };
-  var line = '#58a6ff', bg = g.light?'rgba(255,255,255,0.95)':'rgba(22,27,34,0.95)', fg = g.light?'#1f2328':'#e6edf3', dim = g.light?'#59636e':'#8b949e';
+  var yOf = function(v){ return g.t+g.kH-(v-g.lo)/(g.hi-g.lo)*g.kH; };
+  // 點在成交量／KD區時沒有對應的價位，橫線改放在那根的收盤價
+  var cx = g.l+(i+0.5)*g.step, cy = (y>=g.t && y<=g.t+g.kH) ? y : yOf(d.c);
   ctx.save();
-  ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
+  ctx.strokeStyle = '#58a6ff'; ctx.lineWidth = 1; ctx.setLineDash([3,3]);
   ctx.beginPath(); ctx.moveTo(cx, g.t); ctx.lineTo(cx, g.H-g.b); ctx.moveTo(g.l, cy); ctx.lineTo(g.W-g.r, cy); ctx.stroke();
   ctx.setLineDash([]);
   ctx.font = 'bold 12px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  // 左邊：游標所在價位；下面：日期
+  // 左邊：游標所在價位。碰到的壓／撐標籤和刻度整個先遮掉，不露出半截字
+  ctx.fillStyle = g.pageBg;
+  (g.tagsL||[]).forEach(function(ty){ if(Math.abs(ty-cy)<19) ctx.fillRect(0, ty-10, g.l-1, 20); });
+  for(var gi=0; gi<5; gi++){ var gy = g.t+g.kH-gi/4*g.kH; if(Math.abs(gy-cy)<16 && !(g.tagsL||[]).some(function(ty){ return Math.abs(ty-gy)<17; })) ctx.fillRect(0, gy-8, g.l-1, 16); }
   ctx.fillStyle = '#1f6feb'; ctx.fillRect(1, cy-9, g.l-5, 18);
   ctx.fillStyle = '#fff'; ctx.fillText(f(g.hi-(cy-g.t)/g.kH*(g.hi-g.lo)), 1+(g.l-5)/2, cy+1);
   var dw = ctx.measureText(d.d).width+10, dx = Math.max(1, Math.min(g.W-dw-1, cx-dw/2));
   ctx.fillStyle = '#1f6feb'; ctx.fillRect(dx, g.H-17, dw, 16);
   ctx.fillStyle = '#fff'; ctx.fillText(d.d, dx+dw/2, g.H-8.5);
-  // 數值框：放在游標的另一側，不擋到正在看的K棒
-  var pc = i>0 ? g.show[i-1].c : g.prev0, pct = pc ? (d.c/pc-1)*100 : null;
-  var col = function(v){ return !pc || v===pc ? fg : v>pc ? '#f85149' : '#3fb950'; };
-  var rows = [['開',f(d.o),col(d.o)],['高',f(d.h),col(d.h)],['低',f(d.l),col(d.l)],['收',f(d.c),col(d.c)],
-    ['漲跌', pct===null?'--':(pct>0?'+':'')+pct.toFixed(2)+'%', col(d.c)],
-    ['量', d.v>0?Math.round(d.v/1000).toLocaleString()+'張':'--', fg],
-    [g.sName, f(g.maS[i]), '#00bcd4'],[g.lName, f(g.maL[i]), '#f0c040'],
-    ['K / D', Math.round(g.k[i])+' / '+Math.round(g.d[i]), fg]];
-  var bw = 116, rh = 16, bh = rows.length*rh+8, bx = cx > g.l+(g.W-g.l-g.r)/2 ? g.l+4 : g.W-g.r-bw-4, by = g.t+2;
-  ctx.fillStyle = bg; ctx.fillRect(bx, by, bw, bh);
-  ctx.strokeStyle = line; ctx.strokeRect(bx+0.5, by+0.5, bw-1, bh-1);
-  ctx.font = '12px sans-serif';
-  rows.forEach(function(a, k){
-    var ry = by+4+rh*k+rh/2+1;
-    ctx.textAlign = 'left'; ctx.fillStyle = dim; ctx.fillText(a[0], bx+7, ry);
-    ctx.textAlign = 'right'; ctx.fillStyle = a[2]; ctx.fillText(a[1], bx+bw-7, ry);
-  });
   ctx.restore();
+  // 數值列（顯示在圖的上方，不擋K線）
+  var pc = i>0 ? g.show[i-1].c : g.prev0, pct = pc ? (d.c/pc-1)*100 : null;
+  var col = function(v){ return !pc || v===pc ? 'var(--text-primary)' : v>pc ? '#f85149' : '#3fb950'; };
+  var it = function(name, val, c){ return '<span style="white-space:nowrap"><span style="color:var(--text-secondary);font-weight:400">'+name+'</span> <span style="color:'+c+'">'+val+'</span></span>'; };
+  var row = function(a){ return '<div style="display:flex;flex-wrap:wrap;gap:0 12px">'+a.join('')+'</div>'; };
+  return row([it('開',f(d.o),col(d.o)), it('高',f(d.h),col(d.h)), it('低',f(d.l),col(d.l)), it('收',f(d.c),col(d.c))])
+    + row([it('漲跌', pct===null?'--':(pct>0?'+':'')+pct.toFixed(2)+'%', col(d.c)), it('量', d.v>0?Math.round(d.v/1000).toLocaleString()+'張':'--', 'var(--text-primary)'), it('KD', Math.round(g.k[i])+' / '+Math.round(g.d[i]), 'var(--text-primary)')])
+    + row([it(g.sName, f(g.maS[i]), '#00bcd4'), it(g.lName, f(g.maL[i]), '#f0c040')]);
 }
 function _kCrossAttach(canvas){
-  var ov = null;
+  var ov = null, info = null;
   var api = canvas._cross = {on:false,
     show:function(clientX, clientY){
       var g = canvas._geo; if(!g) return;
-      if(!ov){ ov = document.createElement('canvas'); ov.className = 'k-cross'; canvas.parentElement.appendChild(ov); }
+      if(!ov){ ov = document.createElement('canvas'); ov.className = 'k-cross'; canvas.parentElement.appendChild(ov);
+        info = document.createElement('div'); info.className = 'k-cross'; canvas.parentElement.appendChild(info); }
       if(ov.width!==canvas.width || ov.height!==canvas.height){ ov.width = canvas.width; ov.height = canvas.height; }
       ov.style.cssText = 'position:absolute;pointer-events:none;left:'+canvas.offsetLeft+'px;top:'+canvas.offsetTop+'px;width:'+canvas.offsetWidth+'px;height:'+canvas.offsetHeight+'px;';
       var rc = canvas.getBoundingClientRect(), sc = canvas.width/g.W, c = ov.getContext('2d');
       if(!rc.width) return;
       c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,ov.width,ov.height); c.setTransform(sc,0,0,sc,0,0);
-      _drawCross(c, g, (clientX-rc.left)*g.W/rc.width, (clientY-rc.top)*g.H/rc.height);
+      info.innerHTML = _drawCross(c, g, (clientX-rc.left)*g.W/rc.width, (clientY-rc.top)*g.H/rc.height);
+      // 蓋在圖上方的說明文字上，版面不會跳動
+      info.style.cssText = 'position:absolute;left:0;right:0;top:0;min-height:'+canvas.offsetTop+'px;box-sizing:border-box;padding:8px 10px 2px;pointer-events:none;background:var(--bg-page);font-size:14px;font-weight:700;line-height:1.55;';
       api.on = true;
     },
-    hide:function(){ api.on = false; if(ov) ov.style.display = 'none'; }
+    hide:function(){ api.on = false; if(ov){ ov.style.display = 'none'; info.style.display = 'none'; } }
   };
   return api;
 }
