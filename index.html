@@ -2724,12 +2724,39 @@ function _reportRedrawCharts(cardEl, hiDpr){
     if(hiDpr){ try{ delete window.devicePixelRatio; }catch(e){} }
   }
 }
+// 匯出報告時的暫時整理：操作用的按鈕換成一行小字、拿掉📷空格並補滿；回傳還原函式
+function _reportTidy(cardEl){
+  var undo = [];
+  var setSt = function(el, prop, v){ var old = el.getAttribute('style'); el.style.setProperty(prop, v, 'important'); undo.push(function(){ if(old===null) el.removeAttribute('style'); else el.setAttribute('style', old); }); };
+  cardEl.querySelectorAll('.yf-bar').forEach(function(bar){
+    var iv = bar.querySelector('.yf-int.on'), week = !!iv && iv.getAttribute('data-iv')==='W';
+    bar.querySelectorAll('.yf-intervals,.yf-kbars').forEach(function(x){ setSt(x, 'display', 'none'); });
+    var lb = document.createElement('div');
+    lb.textContent = (week?'週線':'日線')+'・近'+kBars+'根';
+    lb.style.cssText = 'font-size:12px;color:var(--text-secondary);white-space:nowrap;';
+    bar.appendChild(lb); undo.push(function(){ lb.remove(); });
+  });
+  cardEl.querySelectorAll('.card-grid').forEach(function(g){
+    var cam = g.querySelector('.cg-item .card-cam'); cam = cam && cam.closest('.cg-item');
+    if(!cam) return;
+    setSt(cam, 'display', 'none');
+    var cells = [].filter.call(g.children, function(x){ return getComputedStyle(x).display!=='none'; });
+    var cols = getComputedStyle(g).gridTemplateColumns.split(' ').length;
+    if(cols===5) cells = cells.filter(function(x){ return !x.classList.contains('cg-side'); }); // 第5欄是籌碼／營收分區，其餘排在前4欄
+    if(!cells.length) return;
+    var used = (cells.length-1)%4, span = (cols===5 ? 5 : 4) - used; // 最後一格往右補滿
+    if(cols===5 && cells.length<=8) return; // 前兩列右邊有分區格，不能往右延伸
+    if(span>1) setSt(cells[cells.length-1], 'grid-column', 'span '+span);
+  });
+  return function(){ undo.reverse().forEach(function(f){ f(); }); };
+}
 function exportCardReport(cardEl, btn){
   if(!cardEl) return;
   // 暫時改成手機寬度
   var oldStyle = {w:cardEl.style.width, max:cardEl.style.maxWidth, min:cardEl.style.minWidth, flex:cardEl.style.flex};
-  var narrowed = false;
+  var narrowed = false, untidy = null;
   var restore = function(){
+    if(untidy){ untidy(); untidy = null; }
     if(!narrowed) return; narrowed = false;
     cardEl.style.width = oldStyle.w; cardEl.style.maxWidth = oldStyle.max; cardEl.style.minWidth = oldStyle.min; cardEl.style.flex = oldStyle.flex;
     _reportRedrawCharts(cardEl, null);
@@ -2746,11 +2773,12 @@ function exportCardReport(cardEl, btn){
     cardEl.style.width = Math.min(cardEl.offsetWidth, REPORT_CSS_W)+'px';
     cardEl.style.maxWidth = 'none'; cardEl.style.minWidth = '0'; cardEl.style.flex = 'none';
     narrowed = true;
+    untidy = _reportTidy(cardEl);
     _reportRedrawCharts(cardEl, REPORT_SCALE);
     return new Promise(function(r){ requestAnimationFrame(function(){ requestAnimationFrame(r); }); });
   }).then(function(){
     return window.html2canvas(cardEl, {backgroundColor: bgPage, scale: REPORT_SCALE, useCORS: true, logging: false,
-      ignoreElements: function(n){ return n.classList && (n.classList.contains('card-cam') || n.classList.contains('yf-close')); }});
+      ignoreElements: function(n){ return n.classList && ['card-cam','yf-close','card-cnyes','card-line'].some(function(c){ return n.classList.contains(c); }); }});
   }).then(function(cardCv){
     restore();
     var S = REPORT_SCALE, pad = 8*S, headH = 44*S, footH = 26*S;
