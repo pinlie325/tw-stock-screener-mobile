@@ -154,6 +154,7 @@ body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:var(--bg-page)
 
 @media(max-width:480px){
   .cg-item{padding:4px 6px;min-height:36px}
+  .row-bdg{flex-basis:100%;margin-left:0!important}
   .cg-lbl{font-size:10px;white-space:nowrap}
   .cg-val{font-size:13px}
   .card-price{flex-wrap:nowrap;gap:4px;margin-bottom:6px;min-width:0;overflow-x:hidden}
@@ -214,6 +215,7 @@ body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:var(--bg-page)
 
 /* Card stats grid */
 .card-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:5px;margin-bottom:4px}
+.row-bdg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}
 .cg-item{background:var(--bg-panel);border-radius:6px;padding:4px 7px;display:flex;flex-direction:column;justify-content:space-between;min-height:40px;max-height:58px;min-width:0;overflow:hidden}
 /* iPhone Safari 偶爾會把某一排格子（融資／ROE／RS那排）撐得特別高：限制格子最高高度、每排依內容自動高度 */
 .card-grid{grid-auto-rows:auto;align-items:stretch}
@@ -6773,11 +6775,10 @@ function _dahuStockRowHtml(s, showQuadBadge){
       +'<span style="font-size:13px;color:'+priceColor+';font-weight:700;flex-shrink:0;">'+priceStr+'</span>'
       +'<span style="font-size:12px;color:var(--text-dim);flex-shrink:0;">昨收 '+prevCloseStr+'</span>'
       +'<span style="font-size:12px;font-weight:700;flex-shrink:0;color:'+pctColor+';">'+pctStr+'</span>'
-      +'<span style="flex:1;"></span>'
-      +_rsBadgeHtml(s.code)
+      +'<span class="row-bdg">'+_rsBadgeHtml(s.code)
       +((s.dahubuy===null||s.dahubuy===undefined) && s.dahuLv ? '<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:#d2992222;color:#d29922;">大戶強度 '+_dahuLvStars(s.dahuLv)+'</span>' : '')
       +((s.dahubuy===null||s.dahubuy===undefined) ? '' : '<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:'+bc.bg+';color:'+bc.fg+';">買賣比 '+(s.dahubuy!==null&&s.dahubuy!==undefined?s.dahubuy.toFixed(0):'--')+'</span>'
-      +'<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:'+cc.bg+';color:'+cc.fg+';">差比 '+(s.dahuchai!==null&&s.dahuchai!==undefined?((s.dahuchai>0?'+':'')+s.dahuchai.toFixed(0)):'--')+'</span>')
+      +'<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:'+cc.bg+';color:'+cc.fg+';">差比 '+(s.dahuchai!==null&&s.dahuchai!==undefined?((s.dahuchai>0?'+':'')+s.dahuchai.toFixed(0)):'--')+'</span>')+'</span>'
     +'</div>'
     +_instLineHtml(s.code)
   +'</div>';
@@ -6818,11 +6819,11 @@ function _qfDahuBest(s){
 var QF_BEST_DESC = '💎精選＝大戶分區「領先／改善」＋成交值≥0.5億＋營收年增≥0%';
 // 快速篩選按鈕分五排：row＝排、group:'inst'＝同排只能選一個（其他排都可以自由疊加）
 var QF_ROWS = [
-  {r:'quick', label:'⭐ 精選'},
-  {r:'base',  label:'📈 股價／基本面'},
-  {r:'rsq',   label:'💪 短線RS', hint:'（單選）'},
-  {r:'today', label:'🏛 法人今日', hint:'（單選）'},
-  {r:'five',  label:'🏛 法人5日'}
+  {r:'quick', label:'精選'},
+  {r:'base',  label:'基本面'},
+  {r:'rsq',   label:'短線RS'},
+  {r:'today', label:'法人今日'},
+  {r:'five',  label:'法人5日'}
 ];
 var QF_DEFS = [
   {k:'best',  row:'quick', label:'💎精選', board:'dahu', fn:_qfDahuBest},
@@ -6843,13 +6844,18 @@ var QF_DEFS = [
   {k:'i3s',   row:'today', group:'inst', label:'三大同賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f<0 && x.t<0 && x.d<0; }},
   {k:'ftb',   row:'today', group:'inst', label:'土洋同買', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t>0; }},
   {k:'fts',   row:'today', group:'inst', label:'土洋同賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f<0 && x.t<0; }},
-  {k:'tbf',   row:'today', group:'inst', label:'投信買・外資賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.t>0 && x.f<0; }},
-  {k:'fbt',   row:'today', group:'inst', label:'外資買・投信賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t<0; }},
+  {k:'tbf',   row:'today', group:'inst', label:'投信買外資賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.t>0 && x.f<0; }},
+  {k:'fbt',   row:'today', group:'inst', label:'外資買投信賣', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t<0; }},
   // 法人5日（可疊加：兩個都按＝外資投信5日都買超）
   {k:'f5',    row:'five', label:'外資5日買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f5>0; }},
   {k:'t5b',   row:'five', label:'投信5日買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.t5>0; }}
 ];
 var _qfState = {dahu:{}, rev:{}};
+var _qfOpen = {dahu:false, rev:false}; // 篩選面板是否展開（預設收合，不擋股票清單）
+function _qfToggleOpen(board){
+  _qfOpen[board] = !_qfOpen[board];
+  if(board==='dahu') _renderDahuGroupStockList(_dahuActiveQuad); else _renderRevGroupStockList(_revActiveQuad);
+}
 try{ var _qfSaved = JSON.parse(localStorage.getItem('twstock_qf')||'null'); if(_qfSaved){ _qfState.dahu=_qfSaved.dahu||{}; _qfState.rev=_qfSaved.rev||{}; } }catch(e){}
 function _qfDefsFor(board){
   var adm = (typeof isAdminUser==='function') && isAdminUser();
@@ -6887,34 +6893,41 @@ function _qfRenderBar(board, matched, total){
   var wrap = document.getElementById(board+'-qf-bar');
   if(!wrap) return;
   var st = _qfState[board]||{};
-  var defs = _qfDefsFor(board);
-  var nAct = _qfActive(board).length;
-  var chip = function(d){
+  var defs = _qfDefsFor(board), act = _qfActive(board), nAct = act.length, open = !!_qfOpen[board];
+  var css = 'flex-shrink:0;cursor:pointer;font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap;';
+  // closable：收合時已選的條件，點一下就取消
+  var chip = function(d, closable){
     var on = !!st[d.k];
-    return '<button onclick="_qfToggle(\''+board+'\',\''+d.k+'\')" style="flex-shrink:0;cursor:pointer;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;'
+    return '<button onclick="_qfToggle(\''+board+'\',\''+d.k+'\')" style="'+css
       +(on?'background:#1f6feb;color:#fff;border:1.5px solid #1f6feb;':'background:var(--bg-panel);color:var(--text-secondary);border:1.5px solid var(--border);')
-      +'">'+(on?'✓ ':'')+d.label+'</button>';
+      +'">'+(on&&!closable?'✓ ':'')+d.label+(closable?' ✕':'')+'</button>';
   };
-  var html = '';
-  QF_ROWS.forEach(function(R){
-    var ds = defs.filter(function(d){ return d.row===R.r; });
-    if(!ds.length) return;
-    html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:'+(html?'6px':'0')+';">'
-      +'<span style="font-size:12px;color:var(--text-secondary);font-weight:700;flex-shrink:0;min-width:92px;">'+R.label+(R.hint?'<span style="font-weight:400;color:var(--text-dim);">'+R.hint+'</span>':'')+'</span>'
-      +ds.map(chip).join('')+'</div>';
-  });
-  html += '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;'+(nAct?'margin-top:6px;':'')+'">';
-  if(nAct) html += '<button onclick="_qfToggle(\''+board+'\',\'__clear\')" style="flex-shrink:0;cursor:pointer;font-size:13px;padding:5px 10px;border-radius:999px;background:none;color:var(--text-dim);border:1.5px dashed var(--border);">✕ 清除</button>';
-  html += '</div>';
-  if(board==='dahu' && st.best){
-    var adm = (typeof isAdminUser==='function') && isAdminUser();
-    html += '<div style="font-size:12px;color:#58a6ff;margin-top:6px;line-height:1.5;">'+QF_BEST_DESC+(adm?'＋RS≥70＋外資5日沒賣超':'')+'</div>';
+  // 平常只有一行：篩選鈕＋已選的條件（沒選時放最常用的精選類）
+  var html = '<div style="display:flex;gap:6px;align-items:center;">'
+    +'<button onclick="_qfToggleOpen(\''+board+'\')" style="'+css+'background:'+(open?'var(--bg-panel-alt)':'var(--bg-panel)')+';color:var(--text-primary);border:1.5px solid #58a6ff;">篩選'+(nAct?' '+nAct:'')+(open?' ▴':' ▾')+'</button>'
+    +'<div style="display:flex;gap:6px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none;">'
+    +(open ? '' : (nAct ? act.map(function(d){ return chip(d, true); }) : defs.filter(function(d){ return d.row==='quick'; }).map(function(d){ return chip(d); })).join(''))
+    +'</div>'
+    +(nAct && matched!==null && matched!==undefined ? '<span style="flex-shrink:0;font-size:12.5px;color:var(--text-secondary);"><b style="color:var(--text-primary);">'+matched+'</b>／'+total+' 檔</span>' : '')
+    +(nAct && (open || nAct>1) ? '<button onclick="_qfToggle(\''+board+'\',\'__clear\')" style="flex-shrink:0;cursor:pointer;font-size:13px;padding:5px 2px;background:none;color:var(--text-dim);border:none;">清除</button>' : '')
+    +'</div>';
+  if(open){
+    html += '<div style="margin-top:8px;padding:10px;border:1px solid var(--border);border-radius:8px;">';
+    QF_ROWS.forEach(function(R, ri){
+      var ds = defs.filter(function(d){ return d.row===R.r; });
+      if(!ds.length) return;
+      html += '<div style="display:flex;gap:8px;'+(ri?'margin-top:10px;':'')+'">'
+        +'<span style="flex:0 0 56px;font-size:12.5px;color:var(--text-dim);line-height:30px;">'+R.label+'</span>'
+        +'<div style="display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0;">'+ds.map(function(d){ return chip(d); }).join('')+'</div></div>';
+    });
+    if(defs.some(function(d){ return d.group; })) html += '<div style="font-size:12px;color:var(--text-dim);margin-top:10px;">短線RS、法人今日各只能選一個，其他可以疊加</div>';
+    if(board==='dahu' && st.best){
+      var adm = (typeof isAdminUser==='function') && isAdminUser();
+      html += '<div style="font-size:12px;color:#58a6ff;margin-top:6px;line-height:1.5;">'+QF_BEST_DESC+(adm?'＋RS≥70＋外資5日沒賣超':'')+'</div>';
+    }
+    html += '</div>';
   }
-  if(nAct && matched!==null && matched!==undefined){
-    html += '<div style="font-size:12.5px;color:var(--text-secondary);margin-top:6px;">已套用 '+nAct+' 個條件，這一區符合 <b style="color:var(--text-primary);">'+matched+'</b> 檔（原本 '+total+' 檔）</div>';
-  } else if(nAct && matched===null){
-    html += '<div style="font-size:12.5px;color:var(--text-dim);margin-top:6px;">搜尋時不套用篩選條件，四區一起找</div>';
-  }
+  if(nAct && matched===null) html += '<div style="font-size:12.5px;color:var(--text-dim);margin-top:6px;">搜尋時不套用篩選條件，四區一起找</div>';
   wrap.innerHTML = html;
 }
 function _renderDahuGroupView(){
@@ -8614,11 +8627,10 @@ function _revStockRowHtml(s, showQuadBadge){
       +'<span style="font-size:13px;color:'+priceColor+';font-weight:700;flex-shrink:0;">'+priceStr+'</span>'
       +'<span style="font-size:12px;color:var(--text-dim);flex-shrink:0;">昨收 '+prevCloseStr+'</span>'
       +'<span style="font-size:12px;font-weight:700;flex-shrink:0;color:'+pctColor+';">'+pctStr+'</span>'
-      +'<span style="flex:1;"></span>'
-      +_rsBadgeHtml(s.code)
+      +'<span class="row-bdg">'+_rsBadgeHtml(s.code)
       +'<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:'+rc.bg+';color:'+rc.fg+';">營收年增 '+(s.revgrowth!==null&&s.revgrowth!==undefined?((s.revgrowth>0?'+':'')+s.revgrowth.toFixed(1)+'%'):'--')+'</span>'
       +'<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:'+cc.bg+';color:'+cc.fg+';">近20日 '+(s.chg20d!==null&&s.chg20d!==undefined?((s.chg20d>0?'+':'')+s.chg20d.toFixed(1)+'%'):'--')+'</span>'
-      +(s.chg5d!==null&&s.chg5d!==undefined?'<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:'+c5.bg+';color:'+c5.fg+';">近5日 '+((s.chg5d>0?'+':'')+s.chg5d.toFixed(1)+'%')+'</span>':'')
+      +(s.chg5d!==null&&s.chg5d!==undefined?'<span style="font-size:12px;font-weight:700;flex-shrink:0;padding:3px 7px;border-radius:5px;background:'+c5.bg+';color:'+c5.fg+';">近5日 '+((s.chg5d>0?'+':'')+s.chg5d.toFixed(1)+'%')+'</span>':'')+'</span>'
     +'</div>'
     +_instLineHtml(s.code)
   +'</div>';
