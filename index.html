@@ -1551,9 +1551,11 @@ function adminRemoveUser(email){
 <div class="sbar" id="sbar">
   <button class="sbtn admin-only" id="vg-filter-btn" onclick="toggleVgFilter()" title="績優價值成長股：近4季EPS>3、本益比<30、現金殖利率>3%、累計營收年增>10%、現金配息率>70%（全市場都會找）">💎 績優價值</button>
   <button class="sbtn admin-only" id="news-filter-btn" onclick="toggleNewsFilter()" title="只顯示 Excel「公司動態」欄有內容的個股（營收公告、自結獲利、法說會等）">📰 公司動態</button>
+  <button class="sbtn admin-only" id="rsq-filter-btn" onclick="toggleRsqRow()" title="短線RS：近5／10／20／60日相對強度（財務6分以上的股票互相比較）">💪 短線RS</button>
   <button class="sbtn on" data-k="pct" onclick="setSrtToggle(this,'pct','漲跌幅 ↑','漲跌幅 ↓')">漲跌幅 ↑</button>
   <button class="sbtn" data-k="close" onclick="setSrtToggle(this,'close','股價高→低','股價低→高')">股價高→低</button>
   <button class="sbtn admin-only" data-k="rs" onclick="setSrtToggle(this,'rs','RS% ↑','RS% ↓')">RS% ↑</button>
+  <button class="sbtn admin-only" data-k="rsq" onclick="setSrtToggle(this,'rsq','短線RS ↑','短線RS ↓')">短線RS ↑</button>
   <button class="sbtn admin-only" data-k="eps" onclick="setSrtToggle(this,'eps','EPS ↑','EPS ↓')">EPS ↑</button>
   <button class="sbtn admin-only" data-k="grossmargin" onclick="setSrtToggle(this,'grossmargin','毛利率 ↑','毛利率 ↓')">毛利率 ↑</button>
   <button class="sbtn" data-k="turnval" onclick="setSrtToggle(this,'turnval','成交值 ↑','成交值 ↓')">成交值 ↑</button>
@@ -1561,6 +1563,7 @@ function adminRemoveUser(email){
   <button class="sbtn admin-only" data-k="margin" onclick="setSrtToggle(this,'margin','融資維持 ↑','融資維持 ↓','a')">融資維持 ↑</button>
   <button class="sbtn" data-k="capital" onclick="setSrtToggle(this,'capital','股本小→大','股本大→小','a')">股本小→大</button>
 </div>
+<div id="rsq-row" class="admin-only" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--bg-panel-alt);"></div>
 
 <!-- COUNT BAR -->
 <div class="cbar">
@@ -2538,6 +2541,14 @@ function getFilt(){
     if(!searchQ && !_hcatOn) d = d.concat(_vgMarketExtras());
     d = d.filter(function(s){ var c=_vgCheck(s.code); return c && c.all; });
   }
+  // 💪 短線RS：不在今日選股Excel裡的也補成簡易卡片（搜尋／產業跳轉時不補），可與其他篩選疊加
+  if(rsqFilter && RSQ_DATA && isAdminUser()){
+    if(!searchQ && !_hcatOn){
+      var _hv={}; d.forEach(function(s){ _hv[s.code]=1; });
+      if(!sel.length) d = d.concat(_rsqExtras().filter(function(s){ return !_hv[s.code] && (!vgFilterOn || (_vgCheck(s.code)||{}).all); }));
+    }
+    d = d.filter(function(s){ return _rsqType(s.code)===rsqFilter; });
+  }
   // 星星（私人備註）／敲敲話（共同筆記）／我的最愛，這三個篩選鈕可以同時開，同時開時是聯集：符合任一種就顯示
   if(noteFilterOn || allNoteFilterOn || favFilterOn){
     d=d.filter(function(s){
@@ -2559,7 +2570,7 @@ function render(){
   var scrollY = cardsEl ? cardsEl.scrollTop : 0; // 記住捲動位置
   var data=getFilt().slice();
   data.sort(function(a,b){
-    var av=a[sk],bv=b[sk];
+    var av=sk==='rsq'?_rsqSortVal(a.code):a[sk],bv=sk==='rsq'?_rsqSortVal(b.code):b[sk];
     if(av===null&&bv===null)return 0;
     if(av===null)return 1;if(bv===null)return -1;
     if(typeof av==='string')return sd==='a'?av.localeCompare(bv,'zh-TW'):bv.localeCompare(av,'zh-TW');
@@ -2582,7 +2593,7 @@ function render(){
   // 一旦有搜尋或任何篩選条件，結果集通常就小得多，不受影響、仍然顯示全部符合項目。
   var RENDER_CAP = 200;
   var _noFilterActive = !searchQ && !vgFilterOn && !sel.length && !groupFilter && !conceptFilter
-    && !(window._hcatCodes && window._hcatCodes.length) && !noteFilterOn && !allNoteFilterOn && !favFilterOn && !newsFilterOn;
+    && !(window._hcatCodes && window._hcatCodes.length) && !noteFilterOn && !allNoteFilterOn && !favFilterOn && !newsFilterOn && !rsqFilter;
   var renderData = data;
   var _hiddenCount = 0;
   if(_noFilterActive && data.length > RENDER_CAP){
@@ -2621,7 +2632,7 @@ function render(){
         +'</div>'
       +'</div>'
       // 三大法人買賣（V3_15_332：放在「即時」列下方、收盤價上方；RS 比卡片晚到時由 _applyRsToCards 補上）
-      +'<div class="card-inst admin-only" data-inst-code="'+s.code+'">'+_instLineHtml(s.code)+_vgLineHtml(s.code)+'</div>'
+      +'<div class="card-inst admin-only" data-inst-code="'+s.code+'">'+_instLineHtml(s.code)+_vgLineHtml(s.code)+_rsqLineHtml(s.code)+'</div>'
       +'<div class="card-price" style="margin-bottom:2px">'
         +'<span class="card-close" style="color:'+(s.volume!==null&&s.close!==null?(s.volume>s.close?'#f85149':s.volume<s.close?'#3fb950':'var(--text-primary)'):'var(--text-primary)')+'">'+(s.volume!==null?s.volume.toLocaleString():'--')+'</span>'
         +(s.news?'<span class="card-news" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">📰 '+s.news+'</span>':'')
@@ -3347,28 +3358,46 @@ function _drawTrendLabels(o, shp){
   var dec = o.dec!==undefined ? o.dec : null;
   var fmt = function(v){ return v.toFixed(dec!==null ? dec : (v<10?2:1)); };
   var R = o.rect, isLight = document.documentElement.getAttribute('data-theme')==='light';
-  var bg = isLight ? 'rgba(255,255,255,0.85)' : 'rgba(13,17,23,0.78)';
-  var used = []; // 已經畫過的標籤範圍，後面的標籤避開，不要疊在一起
+  var bg = isLight ? 'rgba(255,255,255,0.94)' : 'rgba(13,17,23,0.92)';
+  var used = (o.avoid || []).slice(); // 已經畫過的標籤範圍（含左側高低點數字），後面的標籤避開，不要疊在一起
   var hit = function(r){ return used.some(function(u){ return r.x < u.x+u.w && r.x+r.w > u.x && r.y < u.y+u.h && r.y+r.h > u.y; }); };
   ctx.save();
   ctx.beginPath(); ctx.rect(R.x, R.y, R.w, R.h); ctx.clip();
   ctx.textBaseline = 'middle';
-  // 左上角：型態名稱徽章
+  // 型態名稱徽章：依序試左上、右上偏中、左下、中間上方、中間下方，找一個不壓到K棒和其他數字的位置
+  var hitCandle = function(r){
+    for(var ci=0; ci<n; ci++){
+      var cx = o.X(ci); if(cx < r.x-3 || cx > r.x+r.w+3) continue;
+      var yt = o.Y(show[ci].h), yb = o.Y(show[ci].l);
+      if(yb >= r.y-2 && yt <= r.y+r.h+2) return true;
+    }
+    return false;
+  };
   if(shp){
     ctx.font = 'bold 13px sans-serif';
     var bc = shp.bias==='up' ? '#f85149' : shp.bias==='down' ? '#3fb950' : '#bc8cff';
-    var btxt = '📐 '+shp.name, btw = ctx.measureText(btxt).width, bx = R.x+4, by = R.y + (o.badgeY||4);
+    var btxt = '📐 '+shp.name, btw = ctx.measureText(btxt).width, bw0 = btw+12, bh0 = 21;
+    var top0 = R.y + (o.badgeY||4), bot0 = R.y + R.h - bh0 - 4;
+    var cands = [[R.x+4, top0], [R.x+R.w*0.35, top0], [R.x+4, bot0], [R.x+R.w*0.35, bot0], [R.x+R.w*0.6, top0], [R.x+R.w*0.6, bot0]];
+    var pickC = cands[0];
+    for(var cc=0; cc<cands.length; cc++){
+      var rr = {x:cands[cc][0], y:cands[cc][1], w:bw0, h:bh0};
+      if(!hit(rr) && !hitCandle(rr)){ pickC = cands[cc]; break; }
+    }
+    var bx = pickC[0], by = pickC[1];
     ctx.fillStyle = bg; ctx.fillRect(bx, by, btw+12, 21);
     ctx.strokeStyle = bc; ctx.lineWidth = 1.2; ctx.strokeRect(bx+0.5, by+0.5, btw+11, 20);
     ctx.fillStyle = bc; ctx.textAlign = 'left'; ctx.fillText(btxt, bx+6, by+11);
     used.push({x:bx, y:by, w:btw+12, h:21});
   }
   ctx.font = 'bold 12px sans-serif';
-  var pill = function(txt, x, y, color, align){
+  var pill = function(txt, x, y, color, align, dir){
     ctx.font = 'bold 12px sans-serif';
     var tw = ctx.measureText(txt).width, bx = align==='right' ? x-tw-8 : align==='center' ? x-tw/2-4 : x;
     bx = Math.max(R.x+1, Math.min(R.x+R.w-tw-9, bx));
     y = Math.max(R.y+9, Math.min(R.y+R.h-9, y));
+    // 會壓到其他標籤（例如收盤價箭頭）就往 dir 方向挪，最多挪3次
+    for(var tr=0; dir && tr<3 && hit({x:bx, y:y-9, w:tw+8, h:18}); tr++) y = Math.max(R.y+9, Math.min(R.y+R.h-9, y + dir*19));
     ctx.fillStyle = bg; ctx.fillRect(bx, y-9, tw+8, 18);
     ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(bx+0.5, y-8.5, tw+7, 17);
     ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.fillText(txt, bx+4, y+0.5);
@@ -3376,8 +3405,8 @@ function _drawTrendLabels(o, shp){
   };
   // 右端：目前壓力價／支撐價
   var c = show[n-1].c, uv = tl.upper ? _kTrendValAt(tl.upper, n-1) : null, lv = tl.lower ? _kTrendValAt(tl.lower, n-1) : null;
-  if(uv!==null) pill('壓力 '+fmt(uv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.upper, iEnd))-12, '#f85149', 'right');
-  if(lv!==null) pill('支撐 '+fmt(lv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.lower, iEnd))+12, '#3fb950', 'right');
+  if(uv!==null) pill('壓力 '+fmt(uv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.upper, iEnd))-12, '#f85149', 'right', -1);
+  if(lv!==null) pill('支撐 '+fmt(lv), o.X(iEnd)-4, o.Y(_kTrendValAt(tl.lower, iEnd))+12, '#3fb950', 'right', 1);
   // 突破／跌破：找出「這一段連續在線外」的第一根，標記號
   var mark = function(L, above){
     var j = n-1, startJ = -1;
@@ -3390,11 +3419,11 @@ function _drawTrendLabels(o, shp){
     if(above){
       var y = o.Y(show[startJ].h) - 6;
       ctx.fillStyle = '#f85149'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-5, y-8); ctx.lineTo(x+5, y-8); ctx.closePath(); ctx.fill();
-      pill('▲ 突破', x, y-19, '#f85149', 'center');
+      pill('▲ 突破', x, y-19, '#f85149', 'center', -1);
     } else {
       var y2 = o.Y(show[startJ].l) + 6;
       ctx.fillStyle = '#3fb950'; ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x-5, y2+8); ctx.lineTo(x+5, y2+8); ctx.closePath(); ctx.fill();
-      pill('▼ 跌破', x, y2+19, '#3fb950', 'center');
+      pill('▼ 跌破', x, y2+19, '#3fb950', 'center', 1);
     }
   };
   if(tl.upper && c > uv) mark(tl.upper, true);
@@ -3529,6 +3558,7 @@ function drawKChart(canvas, data){
       ctx.restore();
     }
   }
+  var _kRefRects = [];
   if(lastCandle){
     // V3_15_341：最後一根K棒的高點（紅虛線）＋低點（綠虛線），數字標在左側
     ctx.save();
@@ -3548,6 +3578,7 @@ function drawKChart(canvas, data){
       ctx.fillStyle = lblBg; ctx.fillRect(lx-4, ly-14, tw+8, 18);
       ctx.fillStyle = color; ctx.textAlign = 'left';
       ctx.fillText(txt, lx, ly);
+      _kRefRects.push({x:lx-4, y:ly-14, w:tw+8, h:18}); // 給型態標籤避開
     }
     refLine(lastCandle.h, '#f85149', true);
     refLine(lastCandle.l, '#3fb950', false);
@@ -3558,7 +3589,7 @@ function drawKChart(canvas, data){
   if(kTrendOn){
     var tl = _kTrendLines(show);
     if(tl){
-      var _tlOpt = {ctx:ctx, tl:tl, show:show, X:px, Y:py, rect:{x:PAD.l, y:PAD.t, w:W-PAD.l-PAD.r, h:kH}, color:'#bc8cff'};
+      var _tlOpt = {ctx:ctx, tl:tl, show:show, X:px, Y:py, rect:{x:PAD.l, y:PAD.t, w:W-PAD.l-PAD.r, h:kH}, color:'#bc8cff', avoid:_kRefRects};
       var _tlShape = _drawTrendBase(_tlOpt);
       trendInfoHtml = _kTrendSummary(tl, show, isWeekly);
     }
@@ -3572,6 +3603,22 @@ function drawKChart(canvas, data){
     ctx.beginPath(); ctx.moveTo(x,py(d.h)); ctx.lineTo(x,oy); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x,cy+bh); ctx.lineTo(x,py(d.l)); ctx.stroke();
   });
+  // 最後一根收盤價箭頭標籤（像看盤軟體「85.9→」），盤中是即時價
+  if(lastCandle){
+    ctx.save();
+    var _lc = lastCandle, _prev = n>1 ? show[n-2].c : _lc.o;
+    var _col = _lc.c > _prev ? '#f85149' : _lc.c < _prev ? '#3fb950' : colText2;
+    var _txt = _lc.c.toFixed(_lc.c<10?2:1)+' →';
+    ctx.font = 'bold 13px sans-serif';
+    var _tw = ctx.measureText(_txt).width;
+    var _x = px(n-1) - barW/2 - 4 - _tw, _y = Math.max(PAD.t+10, Math.min(PAD.t+kH-10, py(_lc.c)));
+    ctx.fillStyle = isLightTheme ? 'rgba(238,240,243,0.94)' : 'rgba(13,17,23,0.92)';
+    ctx.fillRect(_x-4, _y-9, _tw+8, 18);
+    ctx.fillStyle = _col; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(_txt, _x, _y+0.5);
+    ctx.restore();
+    _kRefRects.push({x:_x-4, y:_y-9, w:_tw+8, h:18});
+  }
   if(typeof _tlOpt!=='undefined' && _tlOpt) _drawTrendLabels(_tlOpt, _tlShape); // 型態標註畫在K棒上面
   // 成交量顏色同步
   var vTop=PAD.t+kH+6, maxV=Math.max.apply(null,show.map(function(d){return d.v;}));
@@ -3646,6 +3693,22 @@ function drawKChart(canvas, data){
       else { wTxt=hz+'整理（跌破'+ln+'，但'+lnS+'仍上揚）'; wCol='#d29922'; }
     }
   }
+  // 估量：盤中用「目前累計量 ÷ 已過交易時間比例」推算今天全天量，跟前5日均量比
+  var estHtml = '';
+  (function(){
+    var lc = data[data.length-1];
+    if(isWeekly || !lc || !lc.live || !(lc.v>0) || !lc.liveTime) return;
+    var tp = lc.liveTime.split(':'), mins = (parseInt(tp[0],10)*60 + parseInt(tp[1],10)) - 9*60;
+    mins = Math.max(5, Math.min(270, mins));                // 09:00～13:30 共270分鐘；開盤前5分鐘量不穩，至少當5分鐘算
+    var est = lc.v * 270 / mins, sum = 0, cnt = 0;
+    for(var ei=data.length-2; ei>=0 && cnt<5; ei--){ if(data[ei].v>0){ sum += data[ei].v; cnt++; } }
+    if(!cnt) return;
+    var avg = sum/cnt, chg = (est/avg - 1)*100, zhang = Math.round(est/1000);
+    var col = chg>0 ? '#f85149' : '#3fb950';
+    estHtml = '<span style="white-space:nowrap;font-size:14px;font-weight:700;color:var(--text-secondary);">估量 <span style="color:var(--text-primary);">'+zhang.toLocaleString()+'張</span> '
+      + '<span style="color:'+col+';">'+(chg>0?'增':'減')+' '+Math.abs(chg).toFixed(0)+'%</span>'
+      + (mins>=270 ? '' : '<span style="font-weight:400;font-size:11.5px;color:var(--text-dim);">（比5日均量）</span>') + '</span>';
+  })();
   // 圖表上方資訊列：左邊長短線看法、右邊均線數值
   {
     var holder = canvas.parentElement, vEl = holder ? holder.querySelector('.k-view') : null;
@@ -3657,7 +3720,7 @@ function drawKChart(canvas, data){
     if(vEl){
       var icon = wCol==='#f85149'?'▲ ':wCol==='#3fb950'?'▼ ':'◆ ';
       vEl.innerHTML = (wTxt ? '<span style="font-size:16px;font-weight:700;color:'+wCol+';">'+icon+wTxt+'</span>' : '<span></span>')
-        + '<span style="display:flex;gap:12px;font-size:14px;font-weight:700;">'+maLegendHtml+'</span>'
+        + '<span style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;font-weight:700;">'+maLegendHtml+estHtml+'</span>'
         + (trendInfoHtml ? '<div style="flex-basis:100%;font-size:13px;color:var(--text-secondary);line-height:1.6;">'+trendInfoHtml+'</div>' : '');
     }
   }
@@ -4202,6 +4265,7 @@ function _hideLoadProgress(){
 setTimeout(_hideLoadProgress, 12000);
 
 function autoLoadLatestStockFile(){
+  if(isAdminUser()) loadRsqData(); // 短線RS（RS選股法CSV）
   if(isAdminUser()) loadRsData(); // RS溫度計資料跟選股檔同時抓，互不等待
   // 效能優化：原本要打兩次API（action=list 找最新檔案 → action=file 讀內容），
   // 現在後端合併成 action=latest 一次執行、一次回傳，省掉一趟網路來回＋Apps Script啟動時間
@@ -6463,6 +6527,9 @@ function _instLineHtml(code){
   return '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:14.5px;line-height:1.5;color:var(--text-secondary);">🏛️ '+parts.join('')+'</div>';
 }
 function _rsBadgeHtml(code){
+  return _rsTempBadgeHtml(code) + _rsqBadgeHtml(code);
+}
+function _rsTempBadgeHtml(code){
   if(!RS_DATA) return '';
   var r = RS_DATA.map[code];
   if(r===undefined) return '';
@@ -6540,10 +6607,11 @@ function _qfDahuBest(s){
   return true;
 }
 var QF_BEST_DESC = '💎精選＝大戶分區「領先／改善」＋成交值≥0.5億＋營收年增≥0%';
-// 快速篩選按鈕分四排：row＝排、group:'inst'＝同排只能選一個（其他排都可以自由疊加）
+// 快速篩選按鈕分五排：row＝排、group:'inst'＝同排只能選一個（其他排都可以自由疊加）
 var QF_ROWS = [
   {r:'quick', label:'⭐ 精選'},
   {r:'base',  label:'📈 股價／基本面'},
+  {r:'rsq',   label:'💪 短線RS', hint:'（單選）'},
   {r:'today', label:'🏛 法人今日', hint:'（單選）'},
   {r:'five',  label:'🏛 法人5日'}
 ];
@@ -6555,6 +6623,11 @@ var QF_DEFS = [
   {k:'up',    row:'base', label:'今日上漲', fn:function(s){ return (s.pct||0)>0; }},
   {k:'tv1',   row:'base', label:'成交值≥1億', fn:function(s){ return (s.turnval||0)>=1; }},
   {k:'rev20', row:'base', label:'營收年增≥20%', board:'dahu', fn:function(s){ return s.revgrowth!==null&&s.revgrowth!==undefined&&s.revgrowth>=20; }},
+  // 短線RS（單選）：RS選股法CSV，條件見 _rsqTypeOf
+  {k:'rsqA',  row:'rsq', group:'rsq', label:'🔥全面強勢', admin:true, fn:function(s){ return _rsqType(s.code)==='A'; }},
+  {k:'rsqB',  row:'rsq', group:'rsq', label:'⚡強勢但有雜音', admin:true, fn:function(s){ return _rsqType(s.code)==='B'; }},
+  {k:'rsqC',  row:'rsq', group:'rsq', label:'🌱剛轉強', admin:true, fn:function(s){ return _rsqType(s.code)==='C'; }},
+  {k:'rsqD',  row:'rsq', group:'rsq', label:'⚠️弱勢', admin:true, fn:function(s){ return _rsqType(s.code)==='D'; }},
   // 法人今日（單選）：f外資 t投信 d自營，>0買超 <0賣超
   {k:'inst',  row:'today', group:'inst', label:'合計買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && (x.f+x.t+x.d)>0; }},
   {k:'i3b',   row:'today', group:'inst', label:'三大同買', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t>0 && x.d>0; }},
@@ -6571,7 +6644,7 @@ var _qfState = {dahu:{}, rev:{}};
 try{ var _qfSaved = JSON.parse(localStorage.getItem('twstock_qf')||'null'); if(_qfSaved){ _qfState.dahu=_qfSaved.dahu||{}; _qfState.rev=_qfSaved.rev||{}; } }catch(e){}
 function _qfDefsFor(board){
   var adm = (typeof isAdminUser==='function') && isAdminUser();
-  return QF_DEFS.filter(function(d){ return (!d.admin || adm) && (!d.board || d.board===board); });
+  return QF_DEFS.filter(function(d){ return (!d.admin || adm) && (!d.board || d.board===board) && (d.group!=='rsq' || !!RSQ_DATA); }); // 短線RS還沒載入時不顯示也不套用，避免全部被濾光
 }
 function _qfActive(board){
   var st = _qfState[board]||{};
@@ -7608,6 +7681,143 @@ function _copyTodayHighlightSummary(){
 }
 
 
+// ===== 💪 短線RS（2026/12/29） =====
+// 資料：雲端資料夾裡最新的「RS選股法-yyyymmdd.csv」（只有管理者）
+// 跟「RS溫度」不同：RS溫度＝全市場、看一年；短線RS＝只在財務得分6分以上的股票裡互相比，看近5～60日
+// 加權分數＝5日×40%＋10日×30%＋20日×20%＋60日×10%，排名0~100直接用檔案裡的
+// 只取RS欄位；檔案裡的成交／漲幅是匯出當下的價格，跟RS資料日不同天，所以不使用
+var RSQ_DATA = null;     // {date, n, byCode:{code:{code,name,rank,score,g:[5,10,20,60],fin}}, cnt:{A,B,C,D}}
+var _rsqLoading = null;
+var rsqFilter = '';      // '' / 'A' / 'B' / 'C' / 'D'
+var _rsqRowOpen = false;
+var RSQ_TYPES = {
+  A:{e:'🔥', lbl:'全面強勢',     c:'#f85149', bg:'#f8514922', desc:'排名≥80，5／10／20／60日全部贏過大盤'},
+  B:{e:'⚡', lbl:'強勢但有雜音', c:'#ff7b39', bg:'#ff7b3922', desc:'排名≥80，但至少一個週期沒有贏過大盤'},
+  C:{e:'🌱', lbl:'剛轉強',       c:'#d29922', bg:'#d2992222', desc:'排名<80，5日和10日贏過大盤，20日還沒有'},
+  D:{e:'⚠️', lbl:'弱勢',         c:'#3fb950', bg:'#3fb95022', desc:'排名≤20'}
+};
+function _rsqTypeOf(x){
+  var g = x.g;
+  if(x.rank>=80) return g.every(function(v){ return v!==null && v>0; }) ? 'A' : 'B';
+  if(x.rank<=20) return 'D';
+  if(g[0]!==null && g[0]>0 && g[1]!==null && g[1]>0 && g[2]!==null && g[2]<=0) return 'C';
+  return '';
+}
+function _rsqGet(code){ return RSQ_DATA ? (RSQ_DATA.byCode[code]||null) : null; }
+function _rsqType(code){ var x=_rsqGet(code); return x ? x.type : ''; }
+// 排名相同時用加權分數分先後
+function _rsqSortVal(code){ var x=_rsqGet(code); return x ? x.rank + (x.score||0)/10000 : null; }
+function _buildRsqData(d){
+  var byCode={}, cnt={A:0,B:0,C:0,D:0}, n=0;
+  (d.rows||[]).forEach(function(r){
+    var nv=function(v){ return typeof v==='number' && !isNaN(v) ? v : null; };
+    var x={code:_rsCode(r[0]), name:r[1]||'', rank:nv(r[2]), score:nv(r[3]), g:[nv(r[4]),nv(r[5]),nv(r[6]),nv(r[7])], fin:nv(r[8])};
+    if(!x.code || x.rank===null) return;
+    x.type=_rsqTypeOf(x); if(x.type) cnt[x.type]++;
+    byCode[x.code]=x; n++;
+  });
+  RSQ_DATA = n ? {date:d.date||'', n:n, byCode:byCode, cnt:cnt} : null;
+  return RSQ_DATA;
+}
+function loadRsqData(force){
+  if(!isAdminUser()) return Promise.resolve(null);
+  if(_rsqLoading && !force) return _rsqLoading;
+  _rsqLoading = _gasTokenUrl(GAS_URL+'?action=rsq').then(function(u){ return fetchWithTimeout(u, 30000); })
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var d; try{ d=JSON.parse(t); }catch(pe){ throw new Error('伺服器回應異常'); }
+      if(!d.ok) throw new Error(d.error||'讀取失敗');
+      if(!_buildRsqData(d)) throw new Error('RS選股法檔案沒有可用的資料');
+      window._rsqErr = null;
+      if(rsqFilter || sk==='rsq') render(); else _applyRsqToCards();
+      _renderRsqRow();
+      try{
+        var dm=document.getElementById('dahu-rotation-modal'); if(dm && dm.style.display!=='none' && typeof _renderDahuGroupView==='function') _renderDahuGroupView();
+        var rm=document.getElementById('rev-rotation-modal'); if(rm && rm.style.display!=='none' && typeof _renderRevGroupView==='function') _renderRevGroupView();
+      }catch(re){}
+      return RSQ_DATA;
+    })
+    .catch(function(e){ window._rsqErr=(e&&e.message)||'讀取失敗'; console.warn('RSQ load failed:', e); _rsqLoading=null; _renderRsqRow(); return null; });
+  return _rsqLoading;
+}
+function _applyRsqToCards(){
+  document.querySelectorAll('.card-inst[data-inst-code]').forEach(function(el){
+    var c = el.getAttribute('data-inst-code');
+    el.innerHTML = _instLineHtml(c) + _vgLineHtml(c) + _rsqLineHtml(c);
+  });
+}
+function _rsqDateLabel(){ var m=String(RSQ_DATA&&RSQ_DATA.date||'').match(/^\d{4}(\d\d)(\d\d)$/); return m ? (+m[1])+'/'+(+m[2]) : '--'; }
+function _rsqFmt(v){ return v===null ? '--' : (v>0?'+':'')+v.toFixed(1); }
+function _rsqBadgeHtml(code){
+  var x=_rsqGet(code); if(!x) return '';
+  var t=RSQ_TYPES[x.type]||{e:'',c:'var(--text-secondary)',bg:'var(--bg-panel-alt)'};
+  return '<span title="短線RS（'+_rsqDateLabel()+'）" style="font-size:13.5px;font-weight:700;flex-shrink:0;padding:3px 8px;border-radius:5px;background:'+t.bg+';color:'+t.c+';">短線 '+Math.round(x.rank)+t.e+'</span>';
+}
+// 卡片上的一行，點一下展開四個週期的長條
+function _rsqLineHtml(code){
+  if(!isAdminUser()) return '';
+  var x=_rsqGet(code); if(!x) return '';
+  var t=RSQ_TYPES[x.type]||{e:'',lbl:'',c:'var(--text-primary)'};
+  var P=['5日','10日','20日','60日'];
+  var mx=Math.max.apply(null, x.g.map(function(v){ return Math.abs(v||0); }).concat([10]));
+  var bars=x.g.map(function(v,i){
+    var w=v===null?0:Math.abs(v)/mx*50, col=v>0?'#f85149':v<0?'#3fb950':'var(--text-dim)';
+    return '<div style="display:flex;align-items:center;gap:8px;margin-top:4px;">'
+      +'<span style="flex:0 0 34px;color:var(--text-secondary);">'+P[i]+'</span>'
+      +'<span style="flex:1;position:relative;height:10px;background:var(--bg-panel-alt);border-radius:3px;overflow:hidden;">'
+        +'<span style="position:absolute;top:0;bottom:0;'+(v<0?'right':'left')+':50%;width:'+w.toFixed(1)+'%;background:'+col+';"></span>'
+        +'<span style="position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--text-dim);"></span></span>'
+      +'<span style="flex:0 0 52px;text-align:right;color:'+col+';">'+_rsqFmt(v)+'</span></div>';
+  }).join('');
+  return '<div class="rsq-line" onclick="event.stopPropagation();_rsqToggleLine(this)" style="margin-top:4px;font-size:13px;line-height:1.5;cursor:pointer;">'
+    +'<div style="display:flex;flex-wrap:wrap;gap:2px 10px;"><span style="color:var(--text-secondary)">💪 短線RS <b style="color:'+t.c+'">'+Math.round(x.rank)+(t.lbl?' '+t.e+t.lbl:'')+'</b></span>'
+    +'<span class="rsq-arrow" style="color:var(--text-dim)">▾</span></div>'
+    +'<div class="rsq-detail" style="display:none;padding:2px 0 4px;">'+bars
+      +'<div style="font-size:12px;color:var(--text-dim);margin-top:5px;">贏過大盤的幅度(%)，資料日 '+_rsqDateLabel()+'，'+RSQ_DATA.n+' 檔互相比較</div></div></div>';
+}
+function _rsqToggleLine(el){
+  var d=el.querySelector('.rsq-detail'), open=d.style.display==='none';
+  d.style.display=open?'block':'none';
+  el.querySelector('.rsq-arrow').textContent=open?'▴':'▾';
+}
+// 不在今日選股Excel裡的，用RS加權分數檔做成簡易卡片補上
+function _rsqExtras(){
+  if(!RSQ_DATA || !RS_DATA) return [];
+  var have={}; (D_RAW||[]).forEach(function(s){ have[s.code]=1; });
+  var out=[];
+  Object.keys(RSQ_DATA.byCode).forEach(function(c){
+    if(have[c] || RSQ_DATA.byCode[c].type!==rsqFilter || EXCLUDE_CODES.indexOf(c)>=0 || !RS_DATA.byCode[c]) return;
+    var s=_rsOnlyStock(RS_DATA.byCode[c]); if(s) out.push(s);
+  });
+  return out;
+}
+function toggleRsqRow(){
+  _rsqRowOpen=!_rsqRowOpen;
+  if(!_rsqRowOpen && rsqFilter){ rsqFilter=''; render(); } // 收起來就取消篩選，避免忘記還開著
+  if(_rsqRowOpen && !RSQ_DATA) loadRsqData();
+  _renderRsqRow();
+}
+function setRsqFilter(k){ rsqFilter = rsqFilter===k ? '' : k; _renderRsqRow(); render(); }
+function _renderRsqRow(){
+  var b=document.getElementById('rsq-filter-btn'), w=document.getElementById('rsq-row');
+  if(!b || !w) return;
+  b.style.borderColor=_rsqRowOpen?'#ff7b39':''; b.style.color=_rsqRowOpen?'#ff7b39':''; b.style.background=_rsqRowOpen?'#ff7b3922':'';
+  w.style.display=_rsqRowOpen?'flex':'none';
+  if(!_rsqRowOpen) return;
+  if(!RSQ_DATA){
+    w.innerHTML='<span style="font-size:12.5px;color:var(--text-secondary);line-height:1.6;">'+(window._rsqErr
+      ? '讀不到短線RS：'+_rsEsc(window._rsqErr)+'。請確認雲端資料夾有「RS選股法-日期.csv」，且「台股選股API」GAS已更新部署。 <button class="sbtn" onclick="window._rsqErr=null;loadRsqData(true);_renderRsqRow()">🔄 重試</button>'
+      : '⏳ 讀取短線RS資料中...')+'</span>';
+    return;
+  }
+  w.innerHTML=['A','B','C','D'].map(function(k){
+    var t=RSQ_TYPES[k], on=rsqFilter===k;
+    return '<button onclick="setRsqFilter(\''+k+'\')" title="'+t.desc+'" style="cursor:pointer;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;'
+      +(on?'background:#1f6feb;color:#fff;border:1.5px solid #1f6feb;':'background:var(--bg-panel);color:var(--text-secondary);border:1.5px solid var(--border);')
+      +'">'+(on?'✓ ':'')+t.e+t.lbl+' '+RSQ_DATA.cnt[k]+'</button>';
+  }).join('')+'<span style="font-size:12px;color:var(--text-dim);flex-basis:100%;">'+(rsqFilter?RSQ_TYPES[rsqFilter].desc+'　':'')+'資料日 '+_rsqDateLabel()+'</span>';
+}
+
 // ===== RS 溫度計（V3_15_326） =====
 // 資料：雲端資料夾裡最新的「RS加權分數-yyyymmdd.csv」（XQ全市場匯出，每週更新一次即可）
 // RS分數 = 2×近一季漲幅倍數 + 前三季各一季倍數（一年不漲不跌 = 5.0），
@@ -7695,7 +7905,7 @@ function _applyRsToCards(){
     el.replaceWith(tmp.firstChild);
   });
   document.querySelectorAll('.card-inst[data-inst-code]').forEach(function(el){
-    el.innerHTML = _instLineHtml(el.getAttribute('data-inst-code')) + _vgLineHtml(el.getAttribute('data-inst-code'));
+    el.innerHTML = _instLineHtml(el.getAttribute('data-inst-code')) + _vgLineHtml(el.getAttribute('data-inst-code')) + _rsqLineHtml(el.getAttribute('data-inst-code'));
   });
 }
 
