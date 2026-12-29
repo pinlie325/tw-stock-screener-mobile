@@ -3562,6 +3562,26 @@ function _kTrendSummary(tl, show, isWeekly, decOpt, flatOpt){
 }
 // 圖表解析度：至少2倍（桌機螢幕倍率1或125%縮放時，字和線才不會糊）；手機本來就是2~3倍，不變
 function _chartDpr(){ return Math.max(2, window.devicePixelRatio||1); }
+// 盤勢提示（一行）：趨勢明確看均線、盤整看壓力支撐。c＝收盤、s/sp＝短均線現在/幾根前、m＝MA60、tl＝趨勢線、sName＝短均線名稱
+function _kMarketHint(c, s, sp, m, tl, last, sName, isAdm){
+  if([c,s,sp,m].some(function(v){ return v===null || v===undefined; })) return '';
+  var f = function(v){ return v.toFixed(v<10?2:1); };
+  var line = function(col, head, body){ return '<b style="color:'+col+'">💡 '+head+'</b>：'+body; };
+  if(c>s && s>sp && c>m && s>m){
+    var up = Math.round((c/s-1)*100);
+    return line('#f85149', '多頭走勢', '重點看 '+sName+'（'+f(s)+'）有沒有守住'+(up>=15?'，目前已高出 '+up+'%':''));
+  }
+  if(c<s && s<sp && c<m && s<m)
+    return line('#3fb950', '空頭走勢', '支撐容易失守，先看體質（'+(isAdm?'ROE、營收':'營收')+'）');
+  var u = tl && tl.upper ? _kTrendValAt(tl.upper, last) : null, d = tl && tl.lower ? _kTrendValAt(tl.lower, last) : null, body;
+  if(u!==null && c>u) body = '剛突破壓力 '+f(u)+'，看能不能站穩';
+  else if(d!==null && c<d) body = '剛跌破支撐 '+f(d)+'，留意會不會續弱';
+  else if(u!==null && d!==null) body = '留意壓力 '+f(u)+'、支撐 '+f(d);
+  else if(u!==null) body = '留意壓力 '+f(u);
+  else if(d!==null) body = '留意支撐 '+f(d);
+  else body = '看能不能'+(c>=s?'守住':'站回')+' '+sName+'（'+f(s)+'）';
+  return line('#d29922', '盤整或轉折中', body);
+}
 function drawKChart(canvas, data){
   canvas._kdata = data; // 給「趨勢線」開關直接重畫，不用重新抓資料
   var dpr = _chartDpr();
@@ -3814,6 +3834,9 @@ function drawKChart(canvas, data){
       + '<span style="color:'+col+';">'+(chg>0?'增':'減')+' '+Math.abs(chg).toFixed(0)+'%</span>'
       + (mins>=270 ? '' : '<span style="font-weight:400;font-size:11.5px;color:var(--text-dim);">（比5日均量）</span>') + '</span>';
   })();
+  var hintHtml = '';
+  if(data[end-1]) hintHtml = _kMarketHint(data[end-1].c, ma13Full[end-1], ma13Full[end-1-(isWeekly?4:3)], ma60Full[end-1],
+    kTrendOn && typeof tl!=='undefined' ? tl : null, n-1, isWeekly?'20週線':'MA13', isAdminUser());
   // 圖表上方資訊列：左邊長短線看法、右邊均線數值
   {
     var holder = canvas.parentElement, vEl = holder ? holder.querySelector('.k-view') : null;
@@ -3826,7 +3849,8 @@ function drawKChart(canvas, data){
       var icon = wCol==='#f85149'?'▲ ':wCol==='#3fb950'?'▼ ':'◆ ';
       vEl.innerHTML = (wTxt ? '<span style="font-size:16px;font-weight:700;color:'+wCol+';">'+icon+wTxt+'</span>' : '<span></span>')
         + '<span style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;font-weight:700;">'+maLegendHtml+estHtml+'</span>'
-        + (trendInfoHtml ? '<div style="flex-basis:100%;font-size:13px;color:var(--text-secondary);line-height:1.6;">'+trendInfoHtml+'</div>' : '');
+        + (trendInfoHtml ? '<div style="flex-basis:100%;font-size:13px;color:var(--text-secondary);line-height:1.6;">'+trendInfoHtml+'</div>' : '')
+        + (hintHtml ? '<div style="flex-basis:100%;font-size:13px;color:var(--text-secondary);line-height:1.6;">'+hintHtml+'</div>' : '');
     }
   }
   // X軸日期（底部 PAD.b 區域內）
