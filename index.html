@@ -3132,6 +3132,57 @@ function getExchLabel(code){
 var FUGLE_KEY = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjoicGlubGllMzI1QGdtYWlsLmNvbSIsImVtYWlsIjoicGlubGllMzI1QGdtYWlsLmNvbSIsInRva2VuX3ZlcnNpb24iOjB9._O7pQ_ynooGMFdiESrjThxJ-FgWALUnwa6cyKqWiDvs'; // ← 把你的富果 API Key 貼在這裡
 var kCache = {};
 
+// ── 盤中即時K棒：日K資料（FinMind）要收盤後才有今天這根，盤中用 Fugle 即時報價補上今天這根 ──
+var _kLiveCache = {};
+function _kLiveQuote(code){
+  var c = _kLiveCache[code];
+  if(c && Date.now()-c.t < 60*1000) return Promise.resolve(c.q);
+  if(typeof adminFetch!=='function') return Promise.resolve(null);
+  return adminFetch('price', {code: code}).then(function(d){
+    if(!d || !d.ok || !d.price) return null;
+    var tm = d.time ? new Date(d.time/1000) : null;
+    var date = d.date || (tm ? new Date(tm.getTime()+8*3600*1000).toISOString().slice(0,10) : null);
+    if(!date) return null;
+    var q = {date:date, o:parseFloat(d.open)||null, h:parseFloat(d.high)||null, l:parseFloat(d.low)||null,
+             c:parseFloat(d.price), v:parseFloat(d.volume)||0,
+             timeStr: tm ? tm.getHours()+':'+String(tm.getMinutes()).padStart(2,'0') : ''};
+    _kLiveCache[code] = {t: Date.now(), q: q};
+    return q;
+  }).catch(function(){ return null; });
+}
+// 把即時報價併進K線資料（直接改原陣列）；回傳 true＝有補上或更新
+function _kAppendLive(data, q, interval){
+  if(!data || !data.length || !q || !(q.c>0)) return false;
+  var last = data[data.length-1];
+  if(last.live){ data.pop(); last = data[data.length-1]; }        // 先拿掉上次補的即時K棒
+  if(last && last._liveBase){ var b = last._liveBase; delete last._liveBase; for(var kk in b) last[kk]=b[kk]; }
+  if(!last) return false;
+  // 成交量單位：FinMind 是「股」、Fugle 可能是「張」，量級差太多就換算
+  var avgV = 0, nV = 0;
+  for(var i=Math.max(0,data.length-5); i<data.length; i++){ avgV += data[i].v||0; nV++; }
+  avgV = nV ? avgV/nV : 0;
+  var vol = q.v||0;
+  if(interval==='W') avgV = avgV/5;
+  if(avgV>0 && vol>0 && vol < avgV/50) vol = vol*1000;
+  var o = q.o || last.c, h = Math.max(q.h||q.c, q.c, o), l = Math.min(q.l||q.c, q.c, o);
+  if(interval==='W'){
+    var dt = new Date(q.date+'T00:00:00'); var mon = new Date(dt); mon.setDate(dt.getDate()-((dt.getDay()+6)%7));
+    var wk = mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0');
+    if(last.d === wk){
+      if(last.lastD && q.date <= last.lastD) return false;          // 週K已經含今天
+      last._liveBase = {o:last.o, h:last.h, l:last.l, c:last.c, v:last.v};
+      last.h = Math.max(last.h, h); last.l = Math.min(last.l, l); last.c = q.c; last.v = (last.v||0)+vol;
+      last.liveTime = q.timeStr; last.liveMerged = true;
+      return true;
+    }
+    if(wk < last.d) return false;
+    data.push({d:wk, o:o, h:h, l:l, c:q.c, v:vol, live:true, liveTime:q.timeStr});
+    return true;
+  }
+  if(q.date <= last.d) return false;                                // 日K已經有今天（收盤後資料已更新）
+  data.push({d:q.date, o:o, h:h, l:l, c:q.c, v:vol, live:true, liveTime:q.timeStr});
+  return true;
+}
 function fetchKData(code, interval, cb){
   var key = code+'_'+interval;
   if(kCache[key]){ cb(kCache[key]); return; }
@@ -3164,10 +3215,10 @@ function fetchKData(code, interval, cb){
           var wk=mon.toISOString().slice(0,10);
           if(!cur||cur.d!==wk){
             if(cur)weeks.push(cur);
-            cur={d:wk,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v};
+            cur={d:wk,o:d.o,h:d.h,l:d.l,c:d.c,v:d.v,lastD:d.d};
           } else {
             cur.h=Math.max(cur.h,d.h); cur.l=Math.min(cur.l,d.l);
-            cur.c=d.c; cur.v+=d.v;
+            cur.c=d.c; cur.v+=d.v; cur.lastD=d.d;
           }
         });
         if(cur)weeks.push(cur);
@@ -3460,7 +3511,14 @@ function drawKChart(canvas, data){
   // 最後一根最高價標示（動態位置，在最高點正上方）
   var lastCandle = show[n-1];
   // 如果K線最後一筆資料不是今天，代表盤中還沒更新，加提示避免誤會成即時價
-  if(lastCandle && lastCandle.d){
+  if(lastCandle && (lastCandle.live || lastCandle.liveMerged)){
+    ctx.save();
+    ctx.fillStyle='#58a6ff';
+    ctx.font='bold 11px sans-serif';
+    ctx.textAlign='right';
+    ctx.fillText('📡 最後一根為即時 '+(lastCandle.liveTime||''), W-PAD.r, 12);
+    ctx.restore();
+  } else if(lastCandle && lastCandle.d){
     var todayStr = new Date().toISOString().slice(0,10);
     if(lastCandle.d < todayStr){
       ctx.save();
@@ -3728,6 +3786,10 @@ function tvLoad(code, interval, opts){
     if(ld) ld.style.display='none';
     if(canvas.width<50*dpr) initC();
     drawKChart(canvas, data);
+    // 盤中：抓即時報價補上今天這根K棒，補上後重畫（均線、KD、趨勢線一起重算）
+    _kLiveQuote(code).then(function(q){
+      if(q && _kAppendLive(data, q, interval) && document.body.contains(canvas)) drawKChart(canvas, data);
+    });
     // 分析型態並更新卡片標籤
     var pat = analyzePattern(data);
     var patDiv = document.getElementById('pattern-'+code);
