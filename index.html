@@ -3362,7 +3362,12 @@ function _kTrendLines(show){
       if(cN > dN) dn = null; else if(cN < uN) up = null; else if(up.i2 >= dn.i2) dn = null; else up = null;
     }
   }
-  return {upper:up, lower:dn};
+  // 突破／跌破後已經離線超過10%：那條線不再有壓力／支撐的意義，拿掉，只留文字說明
+  var far = null, cL = show[n-1].c;
+  if(up){ var uv = up.y1+up.slope*(n-1-up.i1); if(uv>0 && cL > uv*1.1){ far = {dir:'up', pct:(cL/uv-1)*100}; up = null; } }
+  if(dn){ var dv = dn.y1+dn.slope*(n-1-dn.i1); if(dv>0 && cL < dv*0.9){ far = {dir:'down', pct:(1-cL/dv)*100}; dn = null; } }
+  if(far){ up = null; dn = null; } // 另一條線離現價更遠，也不留
+  return {upper:up, lower:dn, far:far};
 }
 function _kTrendValAt(L, i){ return L.y1 + L.slope*(i-L.i1); }
 // 型態分類：name＝圖上徽章用短名、full＝說明文字、bias＝偏多(up)／偏空(down)／中性(flat)，決定型態區塊底色
@@ -3529,7 +3534,7 @@ function _drawTrendLabels(o, shp){
 }
 // 型態與突破判讀文字（回傳HTML）
 function _kTrendSummary(tl, show, isWeekly, decOpt, flatOpt){
-  if(!tl || (!tl.upper && !tl.lower)) return '';
+  if(!tl || (!tl.upper && !tl.lower && !tl.far)) return '';
   var n = show.length, last = n-1, c = show[last].c, unit = isWeekly ? '週' : '日';
   var ref = c || 1;
   var su = tl.upper ? tl.upper.slope/ref*100 : null, sl = tl.lower ? tl.lower.slope/ref*100 : null; // 每根K棒漲跌%
@@ -3550,6 +3555,9 @@ function _kTrendSummary(tl, show, isWeekly, decOpt, flatOpt){
     if(c < lv) status = '<b style="color:#3fb950">▼ 跌破支撐線</b>';
   }
   if(status) parts.push(status);
+  if(tl.far) parts.push(tl.far.dir==='up'
+    ? '<b style="color:#f85149">▲ 已突破，漲離壓力線 '+tl.far.pct.toFixed(0)+'%</b>'
+    : '<b style="color:#3fb950">▼ 已跌破，跌離支撐線 '+tl.far.pct.toFixed(0)+'%</b>');
   return parts.join('　');
 }
 // 圖表解析度：至少2倍（桌機螢幕倍率1或125%縮放時，字和線才不會糊）；手機本來就是2~3倍，不變
