@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="370"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="371"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -112,6 +112,8 @@ body{font-family:'Microsoft JhengHei',Arial,sans-serif;background:var(--bg-page)
 /* ── SORT BAR ── */
 .sbar{padding:7px 12px;display:flex;flex-wrap:nowrap;gap:5px;background:var(--bg-page);border-bottom:1px solid var(--bg-panel-alt);position:fixed;top:95px;left:0;right:0;z-index:98;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;cursor:grab}
 .sbar::-webkit-scrollbar{display:none}
+/* 只看一檔個股時，篩選／排序列和檔數統計用不到，收起來 */
+body.single-view #sbar,body.single-view .cbar{display:none!important}
 /* 大戶籌碼趨勢表清單拉桿：桌面版預設拉桿又寬又亮很搶眼，改細一點、顏色跟背景融在一起，低調不搶版面 */
 #dahu-rotation-body{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 #rs-board-body::-webkit-scrollbar{width:7px}
@@ -2583,6 +2585,7 @@ function render(){
     return sd==='a'?av-bv:bv-av;
   });
   document.getElementById('rc').textContent=data.length;
+  _syncSingleView(!!searchQ && data.length===1);
   var ups=data.filter(function(s){return s.pct>0;}).length;
   var dns=data.filter(function(s){return s.pct<0;}).length;
   var avg=data.length?(data.reduce(function(a,s){return a+(s.pct||0);},0)/data.length).toFixed(2):0;
@@ -10154,6 +10157,12 @@ function showAddToHome(){
   document.getElementById('add-home-modal').style.display = 'flex';
 }
 
+// 搜尋或從大戶／營收點進來只看一檔時，收起篩選排序列；離開後恢復
+function _syncSingleView(on){
+  if(document.body.classList.contains('single-view')===on) return;
+  document.body.classList.toggle('single-view', on);
+  adjustPadding();
+}
 // 動態調整 body padding-top
 function adjustPadding(){
   var hdr = document.querySelector('.hdr');
