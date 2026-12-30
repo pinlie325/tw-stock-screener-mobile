@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="366"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="367"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -6847,6 +6847,7 @@ var QF_DEFS = [
   {k:'tv1',   row:'base', label:'成交值≥1億', fn:function(s){ return (s.turnval||0)>=1; }},
   {k:'rev20', row:'base', label:'營收年增≥20%', board:'dahu', fn:function(s){ return s.revgrowth!==null&&s.revgrowth!==undefined&&s.revgrowth>=20; }},
   // 短線RS（單選）：RS強勢股_財務法人CSV，條件見 _rsqTypeOf；財務≥6分可以疊加
+  {k:'rsqP',  row:'rsq', group:'rsq', label:'🏆強勢精選', admin:true, fn:function(s){ return _rsqPick(s.code); }},
   {k:'rsqA',  row:'rsq', group:'rsq', label:'🔥全面強勢', admin:true, fn:function(s){ return _rsqType(s.code)==='A'; }},
   {k:'rsqB',  row:'rsq', group:'rsq', label:'⚡強勢但有雜音', admin:true, fn:function(s){ return _rsqType(s.code)==='B'; }},
   {k:'rsqC',  row:'rsq', group:'rsq', label:'🌱剛轉強', admin:true, fn:function(s){ return _rsqType(s.code)==='C'; }},
@@ -7928,7 +7929,10 @@ var rsqFilter = '';      // '' / 'A' / 'B' / 'C' / 'D'
 var rsqFinOn = false;    // 只看財務得分6分以上（預設關；可單獨用，也可跟四個類型疊加）
 var RSQ_FIN_MIN = 6;
 var _rsqRowOpen = false;
+var RSQ_PICK_VAL = 1;    // 強勢精選：成交值至少幾億
+var _rsqFinAuto = false; // 財務條件是不是按「全面強勢」時自動帶上的
 var RSQ_TYPES = {
+  P:{e:'🏆', lbl:'強勢精選',     c:'#f0b429', bg:'#f0b42922', desc:'全面強勢＋財務≥6分＋成交值≥1億。2025～2026兩年回測 +105%（大盤 +67%），勝率約44%，須搭配停損10%；過去績效不代表未來'},
   A:{e:'🔥', lbl:'全面強勢',     c:'#f85149', bg:'#f8514922', desc:'排名≥80，5／10／20／60日相對強度都是正的'},
   B:{e:'⚡', lbl:'強勢但有雜音', c:'#ff7b39', bg:'#ff7b3922', desc:'排名≥80，但至少一個週期的相對強度不是正的'},
   C:{e:'🌱', lbl:'剛轉強',       c:'#d29922', bg:'#d2992222', desc:'排名21～79，5日和10日已轉正，20日還沒轉正'},
@@ -7945,8 +7949,17 @@ function _rsqGet(code){ return RSQ_DATA ? (RSQ_DATA.byCode[code]||null) : null; 
 function _rsqType(code){ var x=_rsqGet(code); return x ? x.type : ''; }
 function _rsqFinOk(code){ var x=_rsqGet(code); return !!x && x.fin!==null && x.fin>=RSQ_FIN_MIN; }
 // 主頁短線RS篩選：類型符合，且（有開財務條件時）財務得分夠
+// 成交值(億)：優先用RS檔的 收盤×總量，GAS還沒更新時改用今日選股Excel的成交值
+function _rsqVal(code){
+  var x=_rsqGet(code); if(!x) return null;
+  if(x.val!==null) return x.val;
+  var s=(typeof D_RAW!=='undefined'&&D_RAW||[]).find(function(d){ return d.code===code; });
+  return s && s.turnval!==null && s.turnval!==undefined ? s.turnval : null;
+}
+function _rsqPick(code){ if(_rsqType(code)!=='A' || !_rsqFinOk(code)) return false; var v=_rsqVal(code); return v!==null && v>=RSQ_PICK_VAL; }
+function _rsqCount(k){ return k==='P' ? Object.keys(RSQ_DATA.byCode).filter(_rsqPick).length : (rsqFinOn?RSQ_DATA.cntFin:RSQ_DATA.cnt)[k]; }
 function _rsqActive(){ return !!rsqFilter || rsqFinOn; }
-function _rsqPass(code){ return _rsqActive() && (!rsqFilter || _rsqType(code)===rsqFilter) && (!rsqFinOn || _rsqFinOk(code)); }
+function _rsqPass(code){ if(rsqFilter==='P') return _rsqPick(code); return _rsqActive() && (!rsqFilter || _rsqType(code)===rsqFilter) && (!rsqFinOn || _rsqFinOk(code)); }
 // 排名相同時用加權分數分先後
 function _rsqSortVal(code){ var x=_rsqGet(code); return x ? x.rank + (x.score||0)/10000 : null; }
 // 目前排序欄位的值（主頁、精簡清單、匯出共用）
@@ -7955,7 +7968,7 @@ function _buildRsqData(d){
   var byCode={}, cnt={A:0,B:0,C:0,D:0}, cntFin={A:0,B:0,C:0,D:0}, n=0;
   (d.rows||[]).forEach(function(r){
     var nv=function(v){ return typeof v==='number' && !isNaN(v) ? v : null; };
-    var x={code:_rsCode(r[0]), name:r[1]||'', rank:nv(r[2]), score:nv(r[3]), g:[nv(r[4]),nv(r[5]),nv(r[6]),nv(r[7])], fin:nv(r[8])};
+    var x={code:_rsCode(r[0]), name:r[1]||'', rank:nv(r[2]), score:nv(r[3]), g:[nv(r[4]),nv(r[5]),nv(r[6]),nv(r[7])], fin:nv(r[8]), val:(nv(r[9])!==null && nv(r[10])!==null) ? r[9]*r[10]/1e5 : null};
     if(!x.code || x.rank===null) return;
     x.type=_rsqTypeOf(x); if(x.type){ cnt[x.type]++; if(x.fin!==null && x.fin>=RSQ_FIN_MIN) cntFin[x.type]++; }
     byCode[x.code]=x; n++;
@@ -8037,12 +8050,18 @@ function _rsqExtras(){
 }
 function toggleRsqRow(){
   _rsqRowOpen=!_rsqRowOpen;
-  if(!_rsqRowOpen && _rsqActive()){ rsqFilter=''; rsqFinOn=false; render(); } // 收起來就取消篩選，避免忘記還開著
+  if(!_rsqRowOpen && _rsqActive()){ rsqFilter=''; rsqFinOn=false; _rsqFinAuto=false; render(); } // 收起來就取消篩選，避免忘記還開著
   if(_rsqRowOpen && !RSQ_DATA) loadRsqData();
   _renderRsqRow();
 }
-function toggleRsqFin(){ rsqFinOn=!rsqFinOn; _renderRsqRow(); render(); }
-function setRsqFilter(k){ rsqFilter = rsqFilter===k ? '' : k; _renderRsqRow(); render(); }
+function toggleRsqFin(){ rsqFinOn=!rsqFinOn; _rsqFinAuto=false; if(rsqFilter==='P') rsqFilter='A'; _renderRsqRow(); render(); }
+// 按「全面強勢」自動帶上財務條件（回測：沒有財務條件輸大盤，加上才贏）；換別的類型就還原
+function setRsqFilter(k){
+  rsqFilter = rsqFilter===k ? '' : k;
+  if(rsqFilter==='A'){ if(!rsqFinOn){ rsqFinOn=true; _rsqFinAuto=true; } }
+  else if(_rsqFinAuto || rsqFilter==='P'){ rsqFinOn=false; _rsqFinAuto=false; }
+  _renderRsqRow(); render();
+}
 function _renderRsqRow(){
   var b=document.getElementById('rsq-filter-btn'), w=document.getElementById('rsq-row');
   if(!b || !w) return;
@@ -8055,16 +8074,17 @@ function _renderRsqRow(){
       : '⏳ 讀取短線RS資料中...')+'</span>';
     return;
   }
-  w.innerHTML=['A','B','C','D'].map(function(k){
+  w.innerHTML=['P','A','B','C','D'].map(function(k){
     var t=RSQ_TYPES[k], on=rsqFilter===k;
     return '<button onclick="setRsqFilter(\''+k+'\')" title="'+t.desc+'" style="cursor:pointer;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;'
       +(on?'background:#1f6feb;color:#fff;border:1.5px solid #1f6feb;':'background:var(--bg-panel);color:var(--text-secondary);border:1.5px solid var(--border);')
-      +'">'+(on?'✓ ':'')+t.e+t.lbl+' '+(rsqFinOn?RSQ_DATA.cntFin:RSQ_DATA.cnt)[k]+'</button>';
+      +'">'+(on?'✓ ':'')+t.e+t.lbl+' '+_rsqCount(k)+'</button>';
   }).join('')
   +'<button onclick="toggleRsqFin()" title="只看財務得分6分以上（滿分7分），可單獨用，也可跟左邊按鈕疊加" style="cursor:pointer;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;'
     +(rsqFinOn?'background:#1f6feb;color:#fff;border:1.5px solid #1f6feb;':'background:var(--bg-panel);color:var(--text-secondary);border:1.5px solid var(--border);')
     +'">'+(rsqFinOn?'✓ ':'')+'💰財務≥6分</button>'
-  +'<span style="font-size:12px;color:var(--text-dim);flex-basis:100%;">'+(rsqFilter?RSQ_TYPES[rsqFilter].desc+'　':'')+'資料日 '+_rsqDateLabel()+'</span>';
+  +'<span style="font-size:12px;color:var(--text-dim);flex-basis:100%;">'+(rsqFilter?RSQ_TYPES[rsqFilter].desc+'　':'')+'資料日 '+_rsqDateLabel()
+    +(rsqFilter && rsqFilter!=='P' && rsqFinOn && RSQ_DATA.cnt[rsqFilter]>RSQ_DATA.cntFin[rsqFilter] ? '　<span onclick="toggleRsqFin()" style="cursor:pointer;color:#58a6ff;text-decoration:underline;">另有 '+(RSQ_DATA.cnt[rsqFilter]-RSQ_DATA.cntFin[rsqFilter])+' 檔財務未達6分，點此顯示</span>' : '')+'</span>';
 }
 
 // ===== RS 溫度計（V3_15_326） =====
