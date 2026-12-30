@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="376"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="377"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -1023,7 +1023,7 @@ function adminRemoveUser(email){
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">📥 載入資料</p>
       <p style="margin:0 0 12px">登入後自動載入最新的選股資料，不用手動操作<br>資料有更新時，重新整理頁面即可<span class="admin-only"><br>☁️ 雲端（左上角，管理者）：從 Google Drive 切換其他日期的選股 Excel<br>本機手動載入 Excel 檔案：在「設定」裡</span></p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">🔍 搜尋、篩選與排序</p>
-      <p style="margin:0 0 12px">搜尋框輸入股票代碼或名稱<br>產業按鈕：依細產業篩選個股<br>⭐ 只顯示管理者挑選個股<br>💬 只顯示有共同筆記（敲敲話）的個股<br>❤️ 只顯示我的最愛（點卡片上的🤍/❤️加入或移除，每個人各自的清單，別人看不到）<br>⭐💬❤️ 可以同時開，會聯集顯示（符合任一種就出現）<br>排序列：漲跌幅、股價、成交值，再點一次可切換遞增／遞減</p>
+      <p style="margin:0 0 12px">搜尋框輸入股票代碼或名稱<br>產業按鈕：依細產業篩選個股<br>⭐ 只顯示管理者挑選個股<br>❤️ 只顯示我的最愛（點卡片上的🤍/❤️加入或移除，每個人各自的清單，別人看不到）<br>排序列：漲跌幅、股價、成交值，再點一次可切換遞增／遞減</p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">📊 卡片功能</p>
       <p style="margin:0 0 12px">點擊卡片：展開 K 線圖，左右滑動可看歷史走勢<br>📷：截圖模式（右下角可匯出報告圖片）<br>CM：跳轉外部連結<br>橘／紅色標籤：處置股、注意股警示<br>大戶強度 ★：大戶買超力道在全部選股裡的排名，分五級，★越多排名越前面<br>籌碼分區、營收分區：說明見下方兩個趨勢表</p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">🐋 大戶籌碼趨勢表（底部「大戶」）</p>
@@ -1048,7 +1048,7 @@ function adminRemoveUser(email){
         <span style="color:#ffd700">進場訊號：站上MA60+MA13，RSI>50向上，MA60向上，量能放大</span>
       </p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">📝 備註與留言</p>
-      <p style="margin:0 0 12px">共同筆記（敲敲話）：所有會員都能留言，新留言不會蓋掉舊的，每則都能個別刪除；卡片上只顯示最新一則，點開可看全部歷史<br>📢 大聲公：不限個股的留言板，所有會員都看得到<br>私人備註：只有管理者看得到<span class="admin-only">；卡片左上角的三角形圖示（藍色代表已有備註）點了才能編輯，點卡片上的備註文字列不會觸發編輯</span></p>
+      <p style="margin:0 0 12px">共同筆記（敲敲話）：所有會員都能留言，新留言不會蓋掉舊的，每則都能個別刪除；卡片上只顯示最新一則，點開可看全部歷史<br>📣 大聲公：分成「留言板」（不限個股）和「敲敲話」（集中看所有個股的共同筆記，也可以只看有敲敲話的卡片），所有會員都看得到<br>私人備註：只有管理者看得到<span class="admin-only">；卡片左上角的三角形圖示（藍色代表已有備註）點了才能編輯，點卡片上的備註文字列不會觸發編輯</span></p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">🚫 排除股票清單</p>
       <p style="margin:0 0 12px">管理者設定的排除清單會自動套用到所有人，被排除的個股不會出現在卡片中<span class="admin-only"><br>管理者：「設定」→「排除股票清單」，輸入代碼或名稱（會自動帶入另一個）即可加入</span></p>
       <p style="color:#f0c040;font-weight:700;margin:0 0 6px">📌 資料來源與注意事項</p>
@@ -1086,7 +1086,7 @@ function adminRemoveUser(email){
 </div>
 
 <!-- NOTE EDIT MODAL -->
-<div id="note-edit-modal" style="display:none;position:fixed;inset:0;background:#000a;z-index:9998;align-items:center;justify-content:center;padding:16px;box-sizing:border-box">
+<div id="note-edit-modal" style="display:none;position:fixed;inset:0;background:#000a;z-index:10001;align-items:center;justify-content:center;padding:16px;box-sizing:border-box">
   <div style="background:var(--bg-panel);border:1px solid var(--border);border-radius:12px;width:100%;max-width:340px;padding:20px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
       <span id="note-edit-title" style="font-size:16px;font-weight:700;color:var(--text-primary)">📝 編輯備註</span>
@@ -1515,7 +1515,7 @@ function adminRemoveUser(email){
   <div class="hdr-r">
     <button class="btn-cloud" onclick="manualRefreshAll()" id="hdr-refresh-btn" title="手動更新：重新載入最新版網頁與最新資料" style="font-size:16px;padding:4px 6px;background:none!important;border:none!important;box-shadow:none!important">🔄</button>
     <button class="btn-cloud" onclick="toggleNoteFilter()" id="hdr-note-btn" title="只顯示管理者挑選個股" style="font-size:12px;padding:5px 10px">⭐</button>
-    <button class="btn-cloud" onclick="toggleAllNoteFilter()" id="hdr-allnote-btn" title="只顯示有共同筆記（敲敲話）的股票" style="font-size:12px;padding:5px 10px">💬</button>
+    <button class="btn-cloud admin-only" onclick="openRsBoard()" id="hdr-rs-btn" title="RS 溫度計／族群月曆" style="font-size:12px;padding:5px 10px">🌡️</button>
     <button class="btn-cloud" onclick="openFavBoard()" id="hdr-fav-btn" title="我的最愛．模擬交易" style="font-size:12px;padding:5px 10px">❤️</button>
     <input id="fi" type="file" accept=".xlsx,.xls" style="display:none" onchange="loadXL(this)">
   </div>
@@ -1530,13 +1530,14 @@ function adminRemoveUser(email){
   <button class="btn-filter" id="fbtn" onclick="openDrawer()">🔍 產業</button>
   <button class="btn-filter" onclick="showCompactList()" title="簡列">🏷️</button>
   <button class="btn-filter" id="fbtn-strategy" onclick="openStrategyFilter()" title="策略篩選">📌</button>
-  <button class="btn-filter" id="general-note-btn" onclick="generalNoteBtnClick()" title="大聲公" style="position:relative;">📣<span id="general-note-badge" style="display:none;position:absolute;top:-4px;right:2px;background:#f85149;color:#fff;font-size:10px;font-weight:700;line-height:1;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 3px;box-sizing:border-box;"></span></button>
+  <button class="btn-filter" id="general-note-btn" onclick="generalNoteBtnClick()" title="大聲公／敲敲話" style="position:relative;">📣<span id="general-note-badge" style="display:none;position:absolute;top:-4px;right:2px;background:#f85149;color:#fff;font-size:10px;font-weight:700;line-height:1;min-width:16px;height:16px;border-radius:8px;align-items:center;justify-content:center;padding:0 3px;box-sizing:border-box;"></span></button>
 </div>
 <div id="fbar-tags-wrap" style="display:none;align-items:center;gap:5px;padding:0 12px 6px;flex-wrap:wrap">
   <button class="fbar-clear-all" id="fbar-clear-all" onclick="selAll()">✕ 清除全部</button>
   <div class="fbar-tags" id="fbar-tags" style="display:contents"></div>
   <span id="group-filter-chip" style="display:none;background:var(--border);color:#d29922;font-size:12px;padding:3px 10px;border-radius:12px;cursor:pointer;" onclick="clearGroupFilter()"></span>
   <span id="concept-filter-chip" style="display:none;background:var(--border);color:#39c5cf;font-size:12px;padding:3px 10px;border-radius:12px;cursor:pointer;" onclick="clearConceptFilter()"></span>
+  <span id="allnote-filter-chip" style="display:none;background:var(--border);color:#f0c040;font-size:12px;padding:3px 10px;border-radius:12px;cursor:pointer;" onclick="toggleAllNoteFilter()">💬 只看有敲敲話 ✕</span>
 </div>
 
 <div id="num-keypad">
@@ -1585,8 +1586,9 @@ function adminRemoveUser(email){
     <span style="font-size:19px;font-weight:800;color:var(--text-primary);letter-spacing:0.5px;">📣 大聲公</span>
     <button onclick="document.getElementById('general-note-modal').style.display='none'" style="background:none;border:none;color:var(--text-secondary);font-size:24px;cursor:pointer">✕</button>
   </div>
+  <div id="general-note-tabs" style="display:flex;flex-shrink:0;background:var(--bg-panel);border-bottom:1px solid var(--border);"></div>
   <div id="general-note-list" style="flex:1;overflow-y:auto;padding:14px 16px;"></div>
-  <div style="flex-shrink:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom)) 16px;background:var(--bg-panel);border-top:1px solid var(--border);">
+  <div id="general-note-form" style="flex-shrink:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom)) 16px;background:var(--bg-panel);border-top:1px solid var(--border);">
     <input id="general-note-name-input" type="text" placeholder="😀 你的名字" style="width:100%;background:var(--bg-page);border:1.5px solid var(--border);border-radius:12px;color:var(--text-primary);font-size:16px;padding:10px 12px;box-sizing:border-box;margin-bottom:8px;">
     <input id="general-note-tag-input" type="text" placeholder="🏷 標註股票代碼或名稱（選填）" oninput="previewGeneralNoteTag(this.value)" style="width:100%;background:var(--bg-page);border:1.5px solid var(--border);border-radius:12px;color:var(--text-primary);font-size:16px;padding:10px 12px;box-sizing:border-box;margin-bottom:2px;">
     <div id="general-note-tag-preview" style="min-height:16px;font-size:12px;color:var(--text-secondary);margin-bottom:8px;padding:0 4px;"></div>
@@ -1789,7 +1791,7 @@ function updateGeneralNoteBtn(){
   if(badge){ badge.style.display = 'none'; badge.textContent = ''; }
 }
 function openGeneralNoteModal(){
-  renderGeneralNoteList();
+  setGeneralNoteTab(_gnTab);
   document.getElementById('general-note-input').value = '';
   document.getElementById('general-note-tag-input').value = '';
   document.getElementById('general-note-tag-preview').textContent = '';
@@ -1825,6 +1827,66 @@ function _gnColor(name){
   var h = 0;
   for(var i=0;i<s.length;i++){ h = (h*31 + s.charCodeAt(i)) >>> 0; }
   return GN_PALETTE[h % GN_PALETTE.length];
+}
+// ── 大聲公分兩頁：📣 留言板（不限個股）／💬 敲敲話（各檔股票的共同筆記，集中在一起看） ──
+var _gnTab = 'board';
+function setGeneralNoteTab(t){
+  _gnTab = t;
+  var n = Object.keys(sharedNoteMap).length;
+  document.getElementById('general-note-tabs').innerHTML = [['board','📣 留言板'],['stock','💬 敲敲話'+(n?' '+n:'')]].map(function(x){
+    var on = _gnTab===x[0];
+    return '<button onclick="setGeneralNoteTab(\''+x[0]+'\')" style="flex:1;padding:11px 0;font-size:15px;font-weight:700;cursor:pointer;background:none;border:none;border-bottom:2px solid '
+      +(on?'#58a6ff':'transparent')+';color:'+(on?'#58a6ff':'var(--text-secondary)')+';">'+x[1]+'</button>';
+  }).join('');
+  document.getElementById('general-note-form').style.display = t==='board' ? '' : 'none';
+  if(t==='stock') renderStockNoteList(); else renderGeneralNoteList();
+}
+function _gnRefresh(){ var m=document.getElementById('general-note-modal'); if(m && m.style.display!=='none' && _gnTab==='stock') setGeneralNoteTab('stock'); }
+// 留言時間轉成可排序的數字；沒寫年份的，月日比今天晚就當成去年
+function _noteTs(t){
+  var m = String(t||'').match(/(?:(\d{4})[\/\-年])?\s*(\d{1,2})[\/\-月](\d{1,2})日?(?:[T\s]*(上午|下午)?\s*(\d{1,2}):(\d{2}))?/);
+  if(!m) return 0;
+  var now = new Date(), h = +(m[5]||0);
+  if(m[4]==='下午' && h<12) h+=12; if(m[4]==='上午' && h===12) h=0;
+  var d = new Date(m[1]?+m[1]:now.getFullYear(), +m[2]-1, +m[3], h, +(m[6]||0));
+  if(!m[1] && d.getTime()-now.getTime()>86400000) d.setFullYear(d.getFullYear()-1);
+  return d.getTime();
+}
+function _noteStockName(code){
+  var hit = (D_RAW||[]).filter(function(s){ return String(s.code)===code; })[0];
+  return hit ? hit.name : (RS_DATA && RS_DATA.byCode[code] ? RS_DATA.byCode[code].name : '');
+}
+function renderStockNoteList(){
+  var listEl = document.getElementById('general-note-list');
+  var items = Object.keys(sharedNoteMap).filter(function(c){ return sharedNoteMap[c]; }).map(function(c){
+    var hist = (sharedNoteHistory[c]||[]).length ? sharedNoteHistory[c] : [{time:'', text:sharedNoteMap[c]}];
+    return {code:c, name:_noteStockName(c), last:hist[0], n:hist.length, ts:_noteTs(hist[0].time)};
+  }).sort(function(a,b){ return b.ts-a.ts || (a.code<b.code?-1:1); });
+  if(!items.length){
+    listEl.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:24px 16px;font-size:14px;line-height:1.7;">💬 目前還沒有敲敲話<br>到個股卡片，點名稱旁的 💬+ 就能留言</div>';
+    return;
+  }
+  var inList = items.filter(function(x){ return (D||[]).some(function(s){ return String(s.code)===x.code; }); }).length;
+  listEl.innerHTML = '<button onclick="gnShowNoteCards()" style="width:100%;cursor:pointer;font-size:14.5px;font-weight:700;padding:10px;border-radius:9px;border:1px solid #f0c040;background:#f0c04022;color:#f0c040;margin-bottom:12px;">'
+    +(allNoteFilterOn ? '✕ 取消「只看有敲敲話」' : '🃏 只看有敲敲話的卡片（'+inList+' 檔）')+'</button>'
+    +items.map(function(x){
+      return '<div onclick="jumpFromStockNote(\''+_rsEsc(x.code)+'\')" style="background:var(--bg-panel);border:1px solid var(--border);border-radius:12px;padding:11px 13px;margin-bottom:10px;cursor:pointer;">'
+        +'<div style="display:flex;align-items:center;gap:8px;"><span style="flex:1;min-width:0;font-size:15px;font-weight:700;color:var(--text-primary);"><span style="color:#58a6ff;">'+_rsEsc(x.code)+'</span> '+_rsEsc(x.name)+'</span>'
+        +'<span style="flex-shrink:0;font-size:12px;color:var(--text-dim);">'+_rsEsc(x.last.time||'')+'</span></div>'
+        +'<div style="font-size:15px;line-height:1.5;color:var(--text-altlight);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px;">'+_rsEsc(x.last.text)+'</div>'
+        +'<div style="margin-top:7px;"><button data-c="'+_rsEsc(x.code)+'" data-n="'+_rsEsc(x.name)+'" onclick="event.stopPropagation();openNoteEdit(this.getAttribute(\'data-c\'),this.getAttribute(\'data-n\'),\'shared\')" style="cursor:pointer;font-size:13px;padding:5px 11px;border-radius:8px;border:1px solid var(--border);background:var(--bg-panel-alt);color:var(--text-secondary);">💬 '+(x.n>1?'看全部 '+x.n+' 則／留言':'留言')+'</button></div></div>';
+    }).join('');
+}
+function gnShowNoteCards(){ document.getElementById('general-note-modal').style.display='none'; toggleAllNoteFilter(); window.scrollTo({top:0}); }
+function jumpFromStockNote(code){
+  if(!_noteStockName(code)){ toast('這檔不在今天的選股清單，沒有卡片可以看','#8b949e'); return; }
+  if(allNoteFilterOn) toggleAllNoteFilter();
+  jumpToStock(code);
+  _showReportReturnFab('返回敲敲話', function(){
+    gnActiveJumpCode = null;
+    var i=document.getElementById('fsearch'); if(i){ i.value=''; doSearch('',true); toggleClear(''); }
+    _gnTab='stock'; openGeneralNoteModal();
+  });
 }
 function renderGeneralNoteList(){
   var listEl = document.getElementById('general-note-list');
@@ -2269,7 +2331,7 @@ function renderSelTags(){
     var sp=e.target.closest('.fbar-sel-tag');
     if(sp) removeTag(sp.getAttribute('data-tag'));
   };
-  var anyFilter = sel.length || groupFilter || conceptFilter || (window._hcatCodes && window._hcatCodes.length);
+  var anyFilter = allNoteFilterOn || sel.length || groupFilter || conceptFilter || (window._hcatCodes && window._hcatCodes.length);
   if(outer) outer.style.display=anyFilter?'flex':'none';
   if(btn) btn.style.display=anyFilter?'inline-flex':'none';
 }
@@ -2301,6 +2363,7 @@ function selAll(){
   sel=[];
   groupFilter=null;
   conceptFilter=null;
+  allNoteFilterOn=false; _syncAllNoteChip();
   window._hcatCodes=null;
   var hc=document.querySelector('.dtag-selected'); if(hc) hc.remove();
   var gc=document.getElementById('group-filter-chip'); if(gc) gc.style.display='none';
@@ -2389,18 +2452,13 @@ function toggleNoteFilter(){
 var allNoteFilterOn = false;
 function toggleAllNoteFilter(){
   allNoteFilterOn = !allNoteFilterOn;
-  var btn = document.getElementById('hdr-allnote-btn');
-  if(allNoteFilterOn){
-    btn.style.borderColor = '#f0c040';
-    btn.style.color = '#f0c040';
-    btn.style.background = '#f0c04022';
-    autoLoadNotes(); // 同時重新載入備註/共同筆記
-  } else {
-    btn.style.borderColor = '';
-    btn.style.color = '';
-    btn.style.background = '';
-  }
+  _syncAllNoteChip();
+  if(allNoteFilterOn) autoLoadNotes(); // 同時重新載入備註/共同筆記
   render();
+}
+function _syncAllNoteChip(){
+  var c = document.getElementById('allnote-filter-chip'); if(c) c.style.display = allNoteFilterOn ? '' : 'none';
+  renderSelTags();
 }
 
 // 只顯示「我的最愛」（個人收藏，每個使用者自己的清單，別人看不到）
@@ -4912,6 +4970,7 @@ function isAdminUser(){
   return localStorage.getItem('twstock_is_admin') === '1';
 }
 function applyNotes(){
+  _gnRefresh();
   document.querySelectorAll('.card').forEach(function(card){
     var codeEl=card.querySelector('.card-code');
     if(!codeEl)return;
