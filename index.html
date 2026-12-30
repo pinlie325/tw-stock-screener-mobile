@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="363"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="364"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -1555,7 +1555,7 @@ function adminRemoveUser(email){
 <div class="sbar" id="sbar">
   <button class="sbtn admin-only" id="vg-filter-btn" onclick="toggleVgFilter()" title="績優價值成長股：近4季EPS>3、本益比<30、現金殖利率>3%、累計營收年增>10%、現金配息率>70%（全市場都會找）">💎 績優價值</button>
   <button class="sbtn admin-only" id="news-filter-btn" onclick="toggleNewsFilter()" title="只顯示 Excel「公司動態」欄有內容的個股（營收公告、自結獲利、法說會等）">📰 公司動態</button>
-  <button class="sbtn admin-only" id="rsq-filter-btn" onclick="toggleRsqRow()" title="短線RS：近5／10／20／60日相對強度（財務6分以上的股票互相比較）">💪 短線RS</button>
+  <button class="sbtn admin-only" id="rsq-filter-btn" onclick="toggleRsqRow()" title="短線RS：近5／10／20／60日贏過或輸給大盤多少，全市場排名">💪 短線RS</button>
   <button class="sbtn on" data-k="pct" onclick="setSrtToggle(this,'pct','漲跌幅 ↑','漲跌幅 ↓')">漲跌幅 ↑</button>
   <button class="sbtn" data-k="close" onclick="setSrtToggle(this,'close','股價高→低','股價低→高')">股價高→低</button>
   <button class="sbtn admin-only" data-k="rs" onclick="setSrtToggle(this,'rs','RS% ↑','RS% ↓')">RS% ↑</button>
@@ -2551,7 +2551,7 @@ function getFilt(){
       var _hv={}; d.forEach(function(s){ _hv[s.code]=1; });
       if(!sel.length) d = d.concat(_rsqExtras().filter(function(s){ return !_hv[s.code] && (!vgFilterOn || (_vgCheck(s.code)||{}).all); }));
     }
-    d = d.filter(function(s){ return _rsqType(s.code)===rsqFilter; });
+    d = d.filter(function(s){ return _rsqPass(s.code); });
   }
   // 星星（私人備註）／敲敲話（共同筆記）／我的最愛，這三個篩選鈕可以同時開，同時開時是聯集：符合任一種就顯示
   if(noteFilterOn || allNoteFilterOn || favFilterOn){
@@ -4485,7 +4485,7 @@ function _hideLoadProgress(){
 setTimeout(_hideLoadProgress, 12000);
 
 function autoLoadLatestStockFile(){
-  if(isAdminUser()) loadRsqData(); // 短線RS（RS選股法CSV）
+  if(isAdminUser()) loadRsqData(); // 短線RS（RS強勢股_財務法人CSV）
   if(isAdminUser()) loadRsData(); // RS溫度計資料跟選股檔同時抓，互不等待
   // 效能優化：原本要打兩次API（action=list 找最新檔案 → action=file 讀內容），
   // 現在後端合併成 action=latest 一次執行、一次回傳，省掉一趟網路來回＋Apps Script啟動時間
@@ -6842,11 +6842,12 @@ var QF_DEFS = [
   {k:'up',    row:'base', label:'今日上漲', fn:function(s){ return (s.pct||0)>0; }},
   {k:'tv1',   row:'base', label:'成交值≥1億', fn:function(s){ return (s.turnval||0)>=1; }},
   {k:'rev20', row:'base', label:'營收年增≥20%', board:'dahu', fn:function(s){ return s.revgrowth!==null&&s.revgrowth!==undefined&&s.revgrowth>=20; }},
-  // 短線RS（單選）：RS選股法CSV，條件見 _rsqTypeOf
+  // 短線RS（單選）：RS強勢股_財務法人CSV，條件見 _rsqTypeOf；財務≥6分可以疊加
   {k:'rsqA',  row:'rsq', group:'rsq', label:'🔥全面強勢', admin:true, fn:function(s){ return _rsqType(s.code)==='A'; }},
   {k:'rsqB',  row:'rsq', group:'rsq', label:'⚡強勢但有雜音', admin:true, fn:function(s){ return _rsqType(s.code)==='B'; }},
   {k:'rsqC',  row:'rsq', group:'rsq', label:'🌱剛轉強', admin:true, fn:function(s){ return _rsqType(s.code)==='C'; }},
   {k:'rsqD',  row:'rsq', group:'rsq', label:'⚠️弱勢', admin:true, fn:function(s){ return _rsqType(s.code)==='D'; }},
+  {k:'rsqFin',row:'rsq', label:'💰財務≥6分', admin:true, needRsq:true, fn:function(s){ return _rsqFinOk(s.code); }},
   // 法人今日（單選）：f外資 t投信 d自營，>0買超 <0賣超
   {k:'inst',  row:'today', group:'inst', label:'合計買超', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && (x.f+x.t+x.d)>0; }},
   {k:'i3b',   row:'today', group:'inst', label:'三大同買', admin:true, fn:function(s){ var x=_qfInst(s); return !!x && x.f>0 && x.t>0 && x.d>0; }},
@@ -6868,7 +6869,7 @@ function _qfToggleOpen(board){
 try{ var _qfSaved = JSON.parse(localStorage.getItem('twstock_qf')||'null'); if(_qfSaved){ _qfState.dahu=_qfSaved.dahu||{}; _qfState.rev=_qfSaved.rev||{}; } }catch(e){}
 function _qfDefsFor(board){
   var adm = (typeof isAdminUser==='function') && isAdminUser();
-  return QF_DEFS.filter(function(d){ return (!d.admin || adm) && (!d.board || d.board===board) && (d.group!=='rsq' || !!RSQ_DATA); }); // 短線RS還沒載入時不顯示也不套用，避免全部被濾光
+  return QF_DEFS.filter(function(d){ return (!d.admin || adm) && (!d.board || d.board===board) && ((d.group!=='rsq' && !d.needRsq) || !!RSQ_DATA); }); // 短線RS還沒載入時不顯示也不套用，避免全部被濾光
 }
 function _qfActive(board){
   var st = _qfState[board]||{};
@@ -7913,13 +7914,15 @@ function _copyTodayHighlightSummary(){
 
 
 // ===== 💪 短線RS（2026/12/29） =====
-// 資料：雲端資料夾裡最新的「RS選股法-yyyymmdd.csv」（只有管理者）
-// 跟「RS溫度」不同：RS溫度＝全市場、看一年；短線RS＝只在財務得分6分以上的股票裡互相比，看近5～60日
+// 資料：雲端資料夾裡最新的「RS強勢股_財務法人-yyyymmdd.csv」（2026/12/30 起整併成一份，舊的「RS選股法」檔也還讀得到；只有管理者）
+// 跟「RS溫度」不同：RS溫度＝全市場、看一年；短線RS＝全市場互相比，看近5～60日贏過大盤多少；財務得分用「💰財務≥6分」另外篩
 // 加權分數＝5日×40%＋10日×30%＋20日×20%＋60日×10%，排名0~100直接用檔案裡的
 // 只取RS欄位；檔案裡的成交／漲幅是匯出當下的價格，跟RS資料日不同天，所以不使用
 var RSQ_DATA = null;     // {date, n, byCode:{code:{code,name,rank,score,g:[5,10,20,60],fin}}, cnt:{A,B,C,D}}
 var _rsqLoading = null;
 var rsqFilter = '';      // '' / 'A' / 'B' / 'C' / 'D'
+var rsqFinOn = true;     // 短線RS篩選是否只看財務得分6分以上（預設開，跟整併前的範圍一樣）
+var RSQ_FIN_MIN = 6;
 var _rsqRowOpen = false;
 var RSQ_TYPES = {
   A:{e:'🔥', lbl:'全面強勢',     c:'#f85149', bg:'#f8514922', desc:'排名≥80，5／10／20／60日相對強度都是正的'},
@@ -7936,20 +7939,23 @@ function _rsqTypeOf(x){
 }
 function _rsqGet(code){ return RSQ_DATA ? (RSQ_DATA.byCode[code]||null) : null; }
 function _rsqType(code){ var x=_rsqGet(code); return x ? x.type : ''; }
+function _rsqFinOk(code){ var x=_rsqGet(code); return !!x && x.fin!==null && x.fin>=RSQ_FIN_MIN; }
+// 主頁短線RS篩選：類型符合，且（有開財務條件時）財務得分夠
+function _rsqPass(code){ return !!rsqFilter && _rsqType(code)===rsqFilter && (!rsqFinOn || _rsqFinOk(code)); }
 // 排名相同時用加權分數分先後
 function _rsqSortVal(code){ var x=_rsqGet(code); return x ? x.rank + (x.score||0)/10000 : null; }
 // 目前排序欄位的值（主頁、精簡清單、匯出共用）
 function _skVal(s){ return sk==='rsq' ? _rsqSortVal(s.code) : s[sk]; }
 function _buildRsqData(d){
-  var byCode={}, cnt={A:0,B:0,C:0,D:0}, n=0;
+  var byCode={}, cnt={A:0,B:0,C:0,D:0}, cntFin={A:0,B:0,C:0,D:0}, n=0;
   (d.rows||[]).forEach(function(r){
     var nv=function(v){ return typeof v==='number' && !isNaN(v) ? v : null; };
     var x={code:_rsCode(r[0]), name:r[1]||'', rank:nv(r[2]), score:nv(r[3]), g:[nv(r[4]),nv(r[5]),nv(r[6]),nv(r[7])], fin:nv(r[8])};
     if(!x.code || x.rank===null) return;
-    x.type=_rsqTypeOf(x); if(x.type) cnt[x.type]++;
+    x.type=_rsqTypeOf(x); if(x.type){ cnt[x.type]++; if(x.fin!==null && x.fin>=RSQ_FIN_MIN) cntFin[x.type]++; }
     byCode[x.code]=x; n++;
   });
-  RSQ_DATA = n ? {date:d.date||'', n:n, byCode:byCode, cnt:cnt} : null;
+  RSQ_DATA = n ? {date:d.date||'', n:n, byCode:byCode, cnt:cnt, cntFin:cntFin} : null;
   return RSQ_DATA;
 }
 function loadRsqData(force){
@@ -7960,7 +7966,7 @@ function loadRsqData(force){
     .then(function(t){
       var d; try{ d=JSON.parse(t); }catch(pe){ throw new Error('伺服器回應異常'); }
       if(!d.ok) throw new Error(d.error||'讀取失敗');
-      if(!_buildRsqData(d)) throw new Error('RS選股法檔案沒有可用的資料');
+      if(!_buildRsqData(d)) throw new Error('RS檔沒有短線RS可用的資料');
       window._rsqErr = null;
       if(rsqFilter || sk==='rsq') render(); else _applyRsqToCards();
       _renderRsqRow();
@@ -8006,7 +8012,7 @@ function _rsqLineHtml(code){
     +'<div style="display:flex;flex-wrap:wrap;gap:2px 10px;"><span style="color:var(--text-secondary)">💪 短線RS <b style="color:'+t.c+'">'+Math.round(x.rank)+(t.lbl?' '+t.e+t.lbl:'')+'</b></span>'
     +'<span class="rsq-arrow" style="color:var(--text-dim)">▾</span></div>'
     +'<div class="rsq-detail" style="display:none;padding:2px 0 4px;">'+bars
-      +'<div style="font-size:12px;color:var(--text-dim);margin-top:5px;">各週期相對強度，資料日 '+_rsqDateLabel()+'，'+RSQ_DATA.n+' 檔互相比較</div></div></div>';
+      +'<div style="font-size:12px;color:var(--text-dim);margin-top:5px;">各週期漲跌幅減掉大盤漲跌幅；資料日 '+_rsqDateLabel()+'，'+RSQ_DATA.n+' 檔互相比較'+(x.fin!==null?'；財務得分 '+x.fin+'／7':'')+'</div></div></div>';
 }
 function _rsqToggleLine(el){
   var d=el.querySelector('.rsq-detail'), open=d.style.display==='none';
@@ -8019,7 +8025,7 @@ function _rsqExtras(){
   var have={}; (D_RAW||[]).forEach(function(s){ have[s.code]=1; });
   var out=[];
   Object.keys(RSQ_DATA.byCode).forEach(function(c){
-    if(have[c] || RSQ_DATA.byCode[c].type!==rsqFilter || EXCLUDE_CODES.indexOf(c)>=0 || !RS_DATA.byCode[c]) return;
+    if(have[c] || !_rsqPass(c) || EXCLUDE_CODES.indexOf(c)>=0 || !RS_DATA.byCode[c]) return;
     var s=_rsOnlyStock(RS_DATA.byCode[c]); if(s) out.push(s);
   });
   return out;
@@ -8030,6 +8036,7 @@ function toggleRsqRow(){
   if(_rsqRowOpen && !RSQ_DATA) loadRsqData();
   _renderRsqRow();
 }
+function toggleRsqFin(){ rsqFinOn=!rsqFinOn; _renderRsqRow(); if(rsqFilter) render(); }
 function setRsqFilter(k){ rsqFilter = rsqFilter===k ? '' : k; _renderRsqRow(); render(); }
 function _renderRsqRow(){
   var b=document.getElementById('rsq-filter-btn'), w=document.getElementById('rsq-row');
@@ -8039,7 +8046,7 @@ function _renderRsqRow(){
   if(!_rsqRowOpen) return;
   if(!RSQ_DATA){
     w.innerHTML='<span style="font-size:12.5px;color:var(--text-secondary);line-height:1.6;">'+(window._rsqErr
-      ? '讀不到短線RS：'+_rsEsc(window._rsqErr)+'。請確認雲端資料夾有「RS選股法-日期.csv」，且「台股選股API」GAS已更新部署。 <button class="sbtn" onclick="window._rsqErr=null;loadRsqData(true);_renderRsqRow()">🔄 重試</button>'
+      ? '讀不到短線RS：'+_rsEsc(window._rsqErr)+'。請確認雲端資料夾有「RS強勢股_財務法人-日期.csv」，且「台股選股API」GAS已更新部署。 <button class="sbtn" onclick="window._rsqErr=null;loadRsqData(true);_renderRsqRow()">🔄 重試</button>'
       : '⏳ 讀取短線RS資料中...')+'</span>';
     return;
   }
@@ -8047,12 +8054,16 @@ function _renderRsqRow(){
     var t=RSQ_TYPES[k], on=rsqFilter===k;
     return '<button onclick="setRsqFilter(\''+k+'\')" title="'+t.desc+'" style="cursor:pointer;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;'
       +(on?'background:#1f6feb;color:#fff;border:1.5px solid #1f6feb;':'background:var(--bg-panel);color:var(--text-secondary);border:1.5px solid var(--border);')
-      +'">'+(on?'✓ ':'')+t.e+t.lbl+' '+RSQ_DATA.cnt[k]+'</button>';
-  }).join('')+'<span style="font-size:12px;color:var(--text-dim);flex-basis:100%;">'+(rsqFilter?RSQ_TYPES[rsqFilter].desc+'　':'')+'資料日 '+_rsqDateLabel()+'</span>';
+      +'">'+(on?'✓ ':'')+t.e+t.lbl+' '+(rsqFinOn?RSQ_DATA.cntFin:RSQ_DATA.cnt)[k]+'</button>';
+  }).join('')
+  +'<button onclick="toggleRsqFin()" title="只看財務得分6分以上（滿分7分），關掉就是全市場" style="cursor:pointer;font-size:13px;font-weight:700;padding:5px 11px;border-radius:999px;'
+    +(rsqFinOn?'background:#1f6feb;color:#fff;border:1.5px solid #1f6feb;':'background:var(--bg-panel);color:var(--text-secondary);border:1.5px solid var(--border);')
+    +'">'+(rsqFinOn?'✓ ':'')+'💰財務≥6分</button>'
+  +'<span style="font-size:12px;color:var(--text-dim);flex-basis:100%;">'+(rsqFilter?RSQ_TYPES[rsqFilter].desc+'　':'')+'資料日 '+_rsqDateLabel()+'</span>';
 }
 
 // ===== RS 溫度計（V3_15_326） =====
-// 資料：雲端資料夾裡最新的「RS加權分數-yyyymmdd.csv」（XQ全市場匯出，每週更新一次即可）
+// 資料：雲端資料夾裡最新的「RS強勢股_財務法人-yyyymmdd.csv」（XQ全市場匯出；舊的「RS加權分數」檔也還讀得到）
 // RS分數 = 2×近一季漲幅倍數 + 前三季各一季倍數（一年不漲不跌 = 5.0），
 // 網頁把全市場分數排名換算成 1~99（跟歐尼爾 RS Rating 同概念：RS 90 = 贏過 90% 的股票）
 var RS_DATA = null;      // {date, name, list:[{code,name,score,chg,close,ind,rs}], map:{code:rs}, byCode:{code:item}}
@@ -8082,6 +8093,9 @@ function _buildRsData(d){
             allInd:r[11]||'', pos:r[12]||'',
             eps4:nv(r[13]), pe:nv(r[14]), cy:nv(r[15]), pr:nv(r[16]), revy:nv(r[17])};
   }).filter(function(x){ return x.code && typeof x.score==='number' && !isNaN(x.score); });
+  // RS分數0＝上市未滿一年、資料不足：不參加排名，但保留法人等資料（byCode查得到，RS溫度顯示 --）
+  var all = list;
+  list = all.filter(function(x){ return x.score>0; });
   var sorted = list.slice().sort(function(a,b){ return a.score-b.score; });
   var n = sorted.length, i = 0;
   while(i<n){ // 同分取平均名次
@@ -8091,7 +8105,8 @@ function _buildRsData(d){
     i=j+1;
   }
   var map={}, byCode={};
-  list.forEach(function(x){ map[x.code]=x.rs; byCode[x.code]=x; });
+  all.forEach(function(x){ byCode[x.code]=x; });
+  list.forEach(function(x){ map[x.code]=x.rs; });
   RS_DATA = {date:d.date||'', name:d.name||'', list:list, map:map, byCode:byCode};
   return RS_DATA;
 }
@@ -8216,7 +8231,7 @@ function _renderRsBoardHtml(b){
   var dim='font-size:13.5px;color:var(--text-secondary);line-height:1.7;';
   var dl = _rsDateLabel();
   var html = '<div style="'+dim+'margin:0 2px 10px;">RS 資料日期 <b style="color:var(--text-secondary)">'+dl.txt+'</b>・全市場 '+RS_DATA.list.length+' 檔'
-    +(dl.old?'<br><span style="color:#d29922">⚠️ RS 資料已 '+dl.days+' 天未更新，記得匯出新的「RS加權分數-日期.csv」</span>':'')+'</div>';
+    +(dl.old?'<br><span style="color:#d29922">⚠️ RS 資料已 '+dl.days+' 天未更新，記得匯出新的「RS強勢股_財務法人-日期.csv」</span>':'')+'</div>';
 
   // 市場溫度
   function sigBox(sig){
@@ -8326,7 +8341,7 @@ function _renderInstHtml(b){
   var h2='font-size:17px;font-weight:700;color:var(--text-primary);margin:0 0 10px;';
   var dim='font-size:13.5px;color:var(--text-secondary);line-height:1.7;';
   if(!_instHasData()){
-    return '<div style="'+card+'"><div style="'+h2+'">🏛️ 法人今天買什麼</div><div style="'+dim+'">這份 RS 檔沒有三大法人欄位。XQ「RS加權分數」腳本加上外資／投信／自營買賣超後重新匯出即可。</div></div>';
+    return '<div style="'+card+'"><div style="'+h2+'">🏛️ 法人今天買什麼</div><div style="'+dim+'">這份 RS 檔沒有三大法人欄位。XQ「RS強勢股_財務法人」腳本加上外資／投信／自營買賣超後重新匯出即可。</div></div>';
   }
   var L = RS_DATA.list;
   function sum(fld){ var t=0; L.forEach(function(x){ var a=_instAmt(x,fld); if(a!==null) t+=a; }); return t; }
@@ -8403,7 +8418,7 @@ function openRsBoard(){
       if(modal.style.display==='none') return;
       if(!RS_DATA){
         body.innerHTML = '<div style="text-align:center;color:var(--text-secondary);padding:40px 16px;line-height:1.7;">讀不到 RS 資料：'+_rsEsc(window._rsErr||'')
-          +'<br><span style="font-size:12.5px;color:var(--text-dim)">請確認雲端「選股平台」資料夾有「RS加權分數-日期.csv」，且選股檔案GAS已更新部署</span>'
+          +'<br><span style="font-size:12.5px;color:var(--text-dim)">請確認雲端「選股平台」資料夾有「RS強勢股_財務法人-日期.csv」，且選股檔案GAS已更新部署</span>'
           +'<br><button class="retry-btn" style="margin-top:12px" onclick="openRsBoard()">🔄 重試</button></div>';
         return;
       }
