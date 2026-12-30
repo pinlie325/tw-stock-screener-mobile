@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="371"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="372"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -2556,6 +2556,8 @@ function getFilt(){
     }
     d = d.filter(function(s){ return _rsqPass(s.code); });
   }
+  // 今日上漲／成交值≥1億（首頁「短線RS → 更多」），搜尋個股時不套用
+  if((homeUpOn || homeTvOn) && !searchQ) d = d.filter(_homeBasePass);
   // 星星（私人備註）／敲敲話（共同筆記）／我的最愛，這三個篩選鈕可以同時開，同時開時是聯集：符合任一種就顯示
   if(noteFilterOn || allNoteFilterOn || favFilterOn){
     d=d.filter(function(s){
@@ -7965,6 +7967,13 @@ var POS_TYPES = {
   M:{lbl:'中位階',   c:'var(--text-secondary)', desc:'位階30～70%'},
   H:{lbl:'🔴高位階', c:'#f85149', desc:'位階70%以上，接近近一年高點'}
 };
+var homeUpOn = false, homeTvOn = false; // 首頁疊加條件：今日上漲、成交值≥1億
+function _homeBasePass(s){
+  if(homeUpOn && !((s.pct||0)>0)) return false;
+  if(homeTvOn){ var v=(s.turnval!==null && s.turnval!==undefined) ? s.turnval : _rsqVal(s.code); if(!(v>=1)) return false; }
+  return true;
+}
+function toggleHomeBase(k){ if(k==='up') homeUpOn=!homeUpOn; else homeTvOn=!homeTvOn; _renderRsqRow(); render(); }
 var _rsqMoreOpen = false; // 「更多」是否展開（預設收合，只留最常用的三顆）
 var _rsqFinAuto = false; // 財務條件是不是按「全面強勢」時自動帶上的
 var RSQ_TYPES = {
@@ -8092,7 +8101,7 @@ function _rsqExtras(){
 }
 function toggleRsqRow(){
   _rsqRowOpen=!_rsqRowOpen;
-  if(!_rsqRowOpen && _rsqActive()){ rsqFilter=''; rsqFinOn=false; _rsqFinAuto=false; posFilter=''; render(); } // 收起來就取消篩選，避免忘記還開著
+  if(!_rsqRowOpen && (_rsqActive() || homeUpOn || homeTvOn)){ homeUpOn=homeTvOn=false; rsqFilter=''; rsqFinOn=false; _rsqFinAuto=false; posFilter=''; render(); } // 收起來就取消篩選，避免忘記還開著
   if(_rsqRowOpen && !RSQ_DATA) loadRsqData();
   _renderRsqRow();
 }
@@ -8129,6 +8138,8 @@ function _renderRsqRow(){
     var n=Object.keys(RSQ_DATA.byCode).filter(function(c){ return _posKey(c)===k && _rsqBase(c); }).length;
     return chip(posFilter===k, "setPosFilter('"+k+"')", POS_TYPES[k].lbl+' '+n, POS_TYPES[k].desc);
   };
+  var upChip=function(){ return chip(homeUpOn, "toggleHomeBase('up')", '今日上漲', '漲跌幅大於0，可疊加'); };
+  var tvChip=function(){ return chip(homeTvOn, "toggleHomeBase('tv')", '成交值≥1億', '可疊加'); };
   var hp=RSQ_DATA.hasPos, more=_rsqMoreOpen, line='display:flex;gap:6px;align-items:center;flex-basis:100%;min-width:0;';
   var html='<div style="'+line+'overflow-x:auto;scrollbar-width:none;">'
     +typeChip('P')
@@ -8136,8 +8147,9 @@ function _renderRsqRow(){
     +(hp?posChip('L'):'')
     +(!more && rsqFilter && rsqFilter!=='P' ? typeChip(rsqFilter) : '')
     +(!more && hp && posFilter && posFilter!=='L' ? posChip(posFilter) : '')
+    +(!more && homeUpOn ? upChip() : '')+(!more && homeTvOn ? tvChip() : '')
     +'<button onclick="_rsqMoreOpen=!_rsqMoreOpen;_renderRsqRow()" style="flex-shrink:0;white-space:nowrap;cursor:pointer;font-size:13px;padding:5px 4px;background:none;border:none;color:var(--text-dim);">更多'+(more?' ▴':' ▾')+'</button></div>';
-  if(more) html+='<div style="'+line+'flex-wrap:wrap;">'+['A','B','C','D'].map(typeChip).join('')+(hp?posChip('M')+posChip('H'):'')+'</div>';
+  if(more) html+='<div style="'+line+'flex-wrap:wrap;">'+upChip()+tvChip()+['A','B','C','D'].map(typeChip).join('')+(hp?posChip('M')+posChip('H'):'')+'</div>';
   var note=[];
   if(rsqFilter) note.push(rsqFilter==='P' ? '強勢＋財務好＋成交值≥1億，記得停損10%' : RSQ_TYPES[rsqFilter].desc);
   if(posFilter) note.push(POS_TYPES[posFilter].desc);
