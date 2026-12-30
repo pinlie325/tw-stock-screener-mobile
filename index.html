@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="364"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="365"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -3835,7 +3835,7 @@ function drawKChart(canvas, data){
       else { wTxt=hz+'整理（跌破'+ln+'，但'+lnS+'仍上揚）'; wCol='#d29922'; }
     }
   }
-  // 估量：盤中用「目前累計量 ÷ 已過交易時間比例」推算今天全天量，跟前5日均量比
+  // 估量：盤中用「目前累計量 ÷ 已過交易時間比例」推算今天全天量，分別跟昨天量、前5日均量比
   var estHtml = '';
   (function(){
     var lc = data[data.length-1];
@@ -3845,11 +3845,15 @@ function drawKChart(canvas, data){
     var est = lc.v * 270 / mins, sum = 0, cnt = 0;
     for(var ei=data.length-2; ei>=0 && cnt<5; ei--){ if(data[ei].v>0){ sum += data[ei].v; cnt++; } }
     if(!cnt) return;
-    var avg = sum/cnt, chg = (est/avg - 1)*100, zhang = Math.round(est/1000);
-    var col = chg>0 ? '#f85149' : '#3fb950';
-    estHtml = '<span style="white-space:nowrap;font-size:14px;font-weight:700;color:var(--text-secondary);">估量 <span style="color:var(--text-primary);">'+zhang.toLocaleString()+'張</span> '
-      + '<span style="color:'+col+';">'+(chg>0?'增':'減')+' '+Math.abs(chg).toFixed(0)+'%</span>'
-      + (mins>=270 ? '' : '<span style="font-weight:400;font-size:11.5px;color:var(--text-dim);">（比5日均量）</span>') + '</span>';
+    var avg = sum/cnt, zhang = Math.round(est/1000), prevV = data.length>1 ? data[data.length-2].v : 0;
+    var cmp = function(lbl, base){
+      if(!(base>0)) return '';
+      var chg = Math.round((est/base - 1)*100), col = chg>0 ? '#f85149' : chg<0 ? '#3fb950' : 'var(--text-secondary)';
+      return ' <span style="white-space:nowrap;"><span style="font-weight:400;font-size:12px;color:var(--text-dim);">'+lbl+'</span> '
+        + '<span style="color:'+col+';">'+(chg>0?'增'+chg+'%':chg<0?'減'+(-chg)+'%':'持平')+'</span></span>';
+    };
+    estHtml = '<span style="font-size:14px;font-weight:700;color:var(--text-secondary);"><span style="white-space:nowrap;">估量 <span style="color:var(--text-primary);">'+zhang.toLocaleString()+'張</span></span>'
+      + cmp('比昨天', prevV) + cmp('比5日均量', avg) + '</span>';
   })();
   var hintHtml = '';
   if(isHist) hintHtml = '<b style="color:#d29922">⏪ 正在看過去的走勢</b>（到 '+(lastCandle?lastCandle.d:'')+'），往左滑回到最新';
