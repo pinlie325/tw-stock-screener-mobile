@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="379"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="380"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -328,6 +328,9 @@ body.has-return .cards{padding-bottom:calc(114px + env(safe-area-inset-bottom))}
 .xq-hint{font-size:12px;color:#ffffffaa;white-space:nowrap}
 .xq-x{font-size:20px;cursor:pointer;padding:0 4px;color:#ffffffcc}
 #settings-modal .settings-menu-item{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;background:var(--bg-panel-alt);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-size:13.5px;line-height:1.35;padding:10px 6px;min-height:54px;cursor:pointer;box-sizing:border-box;}
+/* iPhone 固定列位移校正：用 translate（不是 transform），才不會跟其他動畫互相蓋掉 */
+body.vv-drift .hdr,body.vv-drift .fbar,body.vv-drift .sbar{translate:0 var(--vv-top,0px)}
+body.vv-drift .bbar,body.vv-drift #report-return-fab{translate:0 var(--vv-bot,0px)}
 /* 資料權限：admin-only 的元素只有管理者看得到（後端也會再擋一次） */
 body:not(.is-admin) .admin-only{display:none!important}
 body.is-admin .member-only{display:none!important}
@@ -1968,7 +1971,7 @@ function jumpToStock(code){
     doSearch(code, true);
     toggleClear(code);
   }
-  window.scrollTo({top:0, behavior:'smooth'});
+  _jumpTop();
 }
 // 大聲公按鈕：平常按下去是開留言板；但如果目前的搜尋是剛才點標籤跳過來的，
 // 再按一次就改成清除搜尋、回到完整清單，像開關一樣
@@ -3098,7 +3101,39 @@ function getExchange(code){
 
 // iPhone Safari 的已知問題：頁面高度突然變長（例如展開K線圖）再平滑捲動後，底部工具列這類 position:fixed
 // 的元素有時會「卡在原本的位置」跟著內容一起捲走，跑到畫面中間。捲動停下來或版面高度改變時，輕推一下讓它重新定位。
+// iOS 26：鍵盤收起後 visualViewport.offsetTop 沒有歸零，所有 position:fixed 會整排往上偏（標題跑出畫面、底部選單卡在中間）
+// 先輕輕捲動 1px 請系統重算；還是偏的話，就照位移量把固定列推回正確位置，恢復正常後自動取消
+var _vvMaxH = 0, _vvW = 0, _vvKickAt = 0;
+function _vvDrift(){
+  var v = window.visualViewport; if(!v) return 0;
+  if(v.width!==_vvW){ _vvW = v.width; _vvMaxH = 0; } // 轉向後重新記錄高度
+  _vvMaxH = Math.max(_vvMaxH, v.height);
+  if(v.scale>1.01 || _vvMaxH-v.height>120) return 0;  // 正在縮放，或鍵盤還開著：不處理
+  return v.offsetTop>2 ? v.offsetTop : 0;
+}
+function _fixVvDrift(){
+  var d = _vvDrift(), b = document.body, now = Date.now();
+  if(d && now-_vvKickAt>1500){ _vvKickAt = now; _kickScroll(); d = _vvDrift(); }
+  if(d){
+    var v = window.visualViewport;
+    b.style.setProperty('--vv-top', d+'px');
+    b.style.setProperty('--vv-bot', Math.max(0, d+v.height-window.innerHeight)+'px');
+  }
+  b.classList.toggle('vv-drift', !!d);
+}
+function _jumpTop(){
+  var a = document.activeElement; if(_isIOS && a && a.blur && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur(); // 先收鍵盤
+  window.scrollTo({top:0, behavior:_isIOS?'auto':'smooth'}); _settleFixedBars();
+}
+function _kickScroll(){ var y = window.scrollY; window.scrollTo(0, y>0?y-1:1); window.scrollTo(0, y); }
+var _isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+// 跳到別的內容後：等版面穩定再請 iPhone 重算一次固定列位置
+function _settleFixedBars(){
+  if(!_isIOS) return;
+  setTimeout(function(){ _kickScroll(); _nudgeFixedBars(); }, 350);
+}
 function _nudgeFixedBars(){
+  _fixVvDrift();
   ['bbar','report-return-fab'].forEach(function(id){
     var el = document.getElementById(id);
     if(!el || el.style.display==='none') return;
@@ -3114,6 +3149,8 @@ function _nudgeFixedBars(){
   window.addEventListener('scroll', later, {passive:true});
   window.addEventListener('resize', later);
   if('onscrollend' in window) window.addEventListener('scrollend', _nudgeFixedBars);
+  if(window.visualViewport){ visualViewport.addEventListener('resize', later); visualViewport.addEventListener('scroll', later); }
+  document.addEventListener('focusout', function(){ setTimeout(_nudgeFixedBars, 400); });
   try{ if(window.ResizeObserver) new ResizeObserver(later).observe(document.documentElement); }catch(e){}
 })();
 function openChart(e, code, name){
@@ -3157,7 +3194,8 @@ function openChart(e, code, name){
 
   currentChart=code;
   wrap.classList.add('on');
-  wrap.scrollIntoView({behavior:'smooth', block:'nearest'});
+  wrap.scrollIntoView({behavior:_isIOS?'auto':'smooth', block:'nearest'}); // iPhone 平滑捲動途中版面變長，固定列容易卡住
+  _settleFixedBars();
   setTimeout(_nudgeFixedBars, 60); setTimeout(_nudgeFixedBars, 700); setTimeout(_nudgeFixedBars, 1500);
   tvLoad(code, 'D');
   // 取得即時股價
@@ -5554,7 +5592,7 @@ function jumpFromFavBoard(code){
   gnActiveJumpCode = code;
   var searchInput = document.getElementById('fsearch');
   if(searchInput){ searchInput.value = code; doSearch(code, true); toggleClear(code); }
-  window.scrollTo({top:0, behavior:'smooth'});
+  _jumpTop();
   _showReportReturnFab('返回我的最愛', openFavBoard);
 }
 
@@ -6628,7 +6666,7 @@ function jumpFromMarginReport(code){
     doSearch(code, true);
     toggleClear(code);
   }
-  window.scrollTo({top:0, behavior:'smooth'});
+  _jumpTop();
   _showReportReturnFab('返回融資維持率', openMarginReport);
 }
 
@@ -7740,7 +7778,7 @@ function jumpFromDahuRotation(code){
     doSearch(code, true);
     toggleClear(code);
   }
-  window.scrollTo({top:0, behavior:'smooth'});
+  _jumpTop();
   _showReportReturnFab('返回大戶籌碼', openDahuRotationBoard);
 }
 
@@ -8708,7 +8746,7 @@ function jumpFromHeat(code){
   gnActiveJumpCode = code;
   var inp = document.getElementById('fsearch');
   if(inp){ inp.value = code; doSearch(code, true); toggleClear(code); }
-  window.scrollTo({top:0, behavior:'smooth'});
+  _jumpTop();
   _showReportReturnFab('返回族群月曆', function(){ _rsBoardTab='heat'; openRsBoard(); });
 }
 function _fillHeat(){
@@ -9032,7 +9070,7 @@ function jumpFromRevRotation(code){
     doSearch(code, true);
     toggleClear(code);
   }
-  window.scrollTo({top:0, behavior:'smooth'});
+  _jumpTop();
   _showReportReturnFab('返回營收成長', openRevRotationBoard);
 }
 
@@ -9744,7 +9782,7 @@ function jumpFromDisposalReport(code){
     doSearch(code, true);
     toggleClear(code);
   }
-  window.scrollTo({top:0, behavior:'smooth'});
+  _jumpTop();
   _showReportReturnFab('返回處置股', openDisposalReport);
 }
 
