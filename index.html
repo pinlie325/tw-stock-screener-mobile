@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="373"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="374"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -8023,7 +8023,7 @@ function _buildRsqData(d){
     x.type=_rsqTypeOf(x); if(x.type){ cnt[x.type]++; if(x.fin!==null && x.fin>=RSQ_FIN_MIN) cntFin[x.type]++; }
     byCode[x.code]=x; n++;
   });
-  RSQ_DATA = n ? {date:d.date||'', n:n, byCode:byCode, cnt:cnt, cntFin:cntFin, hasPos:Object.keys(byCode).some(function(c){ return byCode[c].pos!==null; })} : null;
+  RSQ_DATA = n ? {date:d.date||'', name:d.name||'', n:n, byCode:byCode, cnt:cnt, cntFin:cntFin, hasPos:Object.keys(byCode).some(function(c){ return byCode[c].pos!==null; })} : null;
   return RSQ_DATA;
 }
 function loadRsqData(force){
@@ -8313,8 +8313,14 @@ function _computeRsBoard(){
           groups:groups, top:top, inToday:inToday};
 }
 
+// RS_DATA.date 是檔名日期（匯出日），隔天才匯出時會比真正的資料日晚；
+// 短線RS讀的是檔案第2行的「資料日期」，同一個檔案就以它為準
+function _rsRealDate(){
+  if(!RS_DATA) return '';
+  return (RSQ_DATA && RSQ_DATA.name && RSQ_DATA.name===RS_DATA.name && RSQ_DATA.date) || RS_DATA.date || '';
+}
 function _rsDateLabel(){
-  var d = RS_DATA && RS_DATA.date;
+  var d = _rsRealDate();
   if(!d || d.length!==8) return {txt:'--', old:false, days:null};
   var dt = new Date(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6,8));
   var days = Math.floor((Date.now()-dt.getTime())/86400000);
@@ -8576,7 +8582,7 @@ function _heatMembers(name){
     .map(function(x){ var q=_rsqGet(x.code); return {x:x, pick:_rsqPick(x.code), rank:q?q.rank:-1, fin:q?q.fin:null, pos:q?q.pos:null}; })
     .sort(function(a,b){ return (b.pick?1:0)-(a.pick?1:0) || b.rank-a.rank; });
 }
-function _rsqHeatDate(){ var d=String((RS_DATA&&RS_DATA.date)||'').replace(/\D/g,''); return d.length===8 ? (+d.slice(4,6))+'/'+(+d.slice(6,8)) : '最近一次 RS 檔'; }
+function _rsqHeatDate(){ var d=_rsRealDate(); return d.length===8 ? (+d.slice(4,6))+'/'+(+d.slice(6,8)) : '最近一次 RS 檔'; }
 function selHeat(el){ var k=el.getAttribute('data-g'); _heatSel = _heatSel===k ? '' : k; var b=document.getElementById('rs-board-body'), st=b.scrollTop; _fillHeat(); b.scrollTop=st;
   var d=document.getElementById('heat-detail'); if(d && _heatSel) d.scrollIntoView({behavior:'smooth', block:'nearest'}); }
 function jumpFromHeat(code){
