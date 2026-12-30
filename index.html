@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="377"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="378"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -1844,6 +1844,7 @@ function setGeneralNoteTab(t){
 function _gnRefresh(){ var m=document.getElementById('general-note-modal'); if(m && m.style.display!=='none' && _gnTab==='stock') setGeneralNoteTab('stock'); }
 // 留言時間轉成可排序的數字；沒寫年份的，月日比今天晚就當成去年
 function _noteTs(t){
+  if(/^[A-Za-z]{3} [A-Za-z]{3} \d/.test(String(t||''))){ var p=Date.parse(String(t).replace(/\s*\(.*\)\s*$/,'')); return isNaN(p)?0:p; } // 試算表存成日期格式時的英文長字串
   var m = String(t||'').match(/(?:(\d{4})[\/\-年])?\s*(\d{1,2})[\/\-月](\d{1,2})日?(?:[T\s]*(上午|下午)?\s*(\d{1,2}):(\d{2}))?/);
   if(!m) return 0;
   var now = new Date(), h = +(m[5]||0);
@@ -1851,6 +1852,12 @@ function _noteTs(t){
   var d = new Date(m[1]?+m[1]:now.getFullYear(), +m[2]-1, +m[3], h, +(m[6]||0));
   if(!m[1] && d.getTime()-now.getTime()>86400000) d.setFullYear(d.getFullYear()-1);
   return d.getTime();
+}
+// 顯示用：統一成 7/31 06:35，不是今年的才加年份（刪除留言仍用原始時間比對，所以只改顯示）
+function _noteTimeText(t){
+  var ts=_noteTs(t); if(!ts) return String(t||'');
+  var d=new Date(ts), p=function(n){ return ('0'+n).slice(-2); };
+  return (d.getFullYear()===new Date().getFullYear()?'':d.getFullYear()+'/')+(d.getMonth()+1)+'/'+d.getDate()+' '+p(d.getHours())+':'+p(d.getMinutes());
 }
 function _noteStockName(code){
   var hit = (D_RAW||[]).filter(function(s){ return String(s.code)===code; })[0];
@@ -1872,7 +1879,7 @@ function renderStockNoteList(){
     +items.map(function(x){
       return '<div onclick="jumpFromStockNote(\''+_rsEsc(x.code)+'\')" style="background:var(--bg-panel);border:1px solid var(--border);border-radius:12px;padding:11px 13px;margin-bottom:10px;cursor:pointer;">'
         +'<div style="display:flex;align-items:center;gap:8px;"><span style="flex:1;min-width:0;font-size:15px;font-weight:700;color:var(--text-primary);"><span style="color:#58a6ff;">'+_rsEsc(x.code)+'</span> '+_rsEsc(x.name)+'</span>'
-        +'<span style="flex-shrink:0;font-size:12px;color:var(--text-dim);">'+_rsEsc(x.last.time||'')+'</span></div>'
+        +'<span style="flex-shrink:0;font-size:12px;color:var(--text-dim);">'+_rsEsc(_noteTimeText(x.last.time))+'</span></div>'
         +'<div style="font-size:15px;line-height:1.5;color:var(--text-altlight);white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px;">'+_rsEsc(x.last.text)+'</div>'
         +'<div style="margin-top:7px;"><button data-c="'+_rsEsc(x.code)+'" data-n="'+_rsEsc(x.name)+'" onclick="event.stopPropagation();openNoteEdit(this.getAttribute(\'data-c\'),this.getAttribute(\'data-n\'),\'shared\')" style="cursor:pointer;font-size:13px;padding:5px 11px;border-radius:8px;border:1px solid var(--border);background:var(--bg-panel-alt);color:var(--text-secondary);">💬 '+(x.n>1?'看全部 '+x.n+' 則／留言':'留言')+'</button></div></div>';
     }).join('');
@@ -1911,7 +1918,7 @@ function renderGeneralNoteList(){
 
     var metaEl = document.createElement('div');
     metaEl.style.cssText = 'font-size:12px;margin-bottom:3px;';
-    metaEl.innerHTML = '<span style="font-weight:800;color:'+c.fg+';">'+nm.replace(/</g,'&lt;')+'</span> <span style="color:var(--text-dim);">'+(h.time||'')+'</span>';
+    metaEl.innerHTML = '<span style="font-weight:800;color:'+c.fg+';">'+nm.replace(/</g,'&lt;')+'</span> <span style="color:var(--text-dim);">'+_rsEsc(_noteTimeText(h.time))+'</span>';
     bubbleWrap.appendChild(metaEl);
 
     var bubble = document.createElement('div');
@@ -5586,7 +5593,7 @@ function openNoteEdit(code, name, field){
         if(h.time){
           var timeEl = document.createElement('div');
           timeEl.style.cssText = 'font-size:10px;color:var(--text-dim);margin-bottom:2px;';
-          timeEl.textContent = h.time;
+          timeEl.textContent = _noteTimeText(h.time);
           textWrap.appendChild(timeEl);
         }
         var textEl = document.createElement('div');
