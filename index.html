@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="369"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="370"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -2638,7 +2638,7 @@ function render(){
         +'</div>'
       +'</div>'
       // 三大法人買賣（V3_15_332：放在「即時」列下方、收盤價上方；RS 比卡片晚到時由 _applyRsToCards 補上）
-      +'<div class="card-inst admin-only" data-inst-code="'+s.code+'">'+_instLineHtml(s.code)+_vgLineHtml(s.code)+_rsqLineHtml(s.code)+'</div>'
+      +'<div class="card-inst admin-only" data-inst-code="'+s.code+'">'+_instTableHtml(s.code)+_vgLineHtml(s.code)+_rsqLineHtml(s.code)+'</div>'
       +'<div class="card-price" style="margin-bottom:6px">'
         +'<span class="card-close" style="color:'+(s.volume!==null&&s.close!==null?(s.volume>s.close?'#f85149':s.volume<s.close?'#3fb950':'var(--text-primary)'):'var(--text-primary)')+'">'+(s.volume!==null?s.volume.toLocaleString():'--')+'</span>'
         +'<button class="card-cam" style="margin-right:2px" onclick="event.stopPropagation();toggleFavorite(\''+s.code+'\',\''+s.name.replace(/'/g,"\\'")+'\',this)">'+(favMap[s.code]?'❤️':'🤍')+'</button>'
@@ -2659,7 +2659,7 @@ function render(){
         +_rsCellHtml(s)
         +'<div class="cg-item admin-only"><div class="cg-lbl">毛利率%</div><div class="cg-val '+gmc+'">'+(s.grossmargin!==null?s.grossmargin.toFixed(1):'--')+'</div></div>'
         // 大戶買賣比%跟營收增%調整順序放在一起，這樣扣掉右邊第5欄後(剩4欄一列)兩格才會排在同一列相鄰，不會被欄位換行拆散
-        +(function(){var db=s.dahubuy;if((db===null||db===undefined)&&s.dahuLv){return '<div class="cg-item"><div class="cg-lbl">大戶強度</div><div class="cg-val" style="color:#d29922;font-size:11px;letter-spacing:-1px">'+_dahuLvStars(s.dahuLv)+'</div></div>';}var dbc=db!==null&&db!==undefined?(db>=70?'up':db<30?'dn':''):'';return '<div class="cg-item"><div class="cg-lbl">大戶買賣比%</div><div class="cg-val '+dbc+'">'+(db!==null&&db!==undefined?db.toFixed(1):'--')+'</div></div>';})()
+        +(function(){var db=s.dahubuy;if((db===null||db===undefined)&&s.dahuLv){return '<div class="cg-item"><div class="cg-lbl">大戶強度</div><div class="cg-val" style="color:#d29922;font-size:11px;letter-spacing:-1px">'+_dahuLvStars(s.dahuLv)+'</div></div>';}var dbc=db!==null&&db!==undefined?(db>=70?'up':db<30?'dn':''):'';return '<div class="cg-item"><div class="cg-lbl">大戶比%</div><div class="cg-val '+dbc+'">'+(db!==null&&db!==undefined?db.toFixed(1):'--')+'</div></div>';})()
         +(function(){var rg2=s.revgrowth;var rgc2=rg2!==null?(rg2>0?'up':rg2<0?'dn':''):'';return '<div class="cg-item"><div class="cg-lbl">營收增%</div><div class="cg-val '+rgc2+'">'+(rg2!==null?((rg2>0?'+':'')+rg2.toFixed(1)):'--')+'</div></div>';})()
         +'<div class="cg-item admin-only"><div class="cg-lbl">單季EPS</div><div class="cg-val '+epsc+'">'+(s.eps!==null?s.eps.toFixed(2):'--')+'</div></div>'
         +(function(){var pe; if(s.pe!==null&&s.pe!==undefined){pe=s.pe.toFixed(1);}else{var annEps=s.eps!==null?s.eps*4/0.6:null;pe=(annEps&&annEps>0&&s.volume!==null)?(s.volume/(annEps)).toFixed(1):null;}return '<div class="cg-item admin-only"><div class="cg-lbl">本益比</div><div class="cg-val">'+(pe!==null?pe:'--')+'</div></div>';})()
@@ -6736,6 +6736,24 @@ function _computeDahuRotationGroups(){
 // 一行塞不下這麼多欄位所以拆兩行，上排是代碼+商品+漲跌%，下排是股價/昨收+大戶買賣比/差比徽章
 // 大戶籌碼／營收成長清單每一列的 RS 溫度色塊（只有管理者有 RS 資料，會員不顯示）
 // 大戶籌碼／營收成長清單每一列下方的三大法人小字（資料跟 RS 同一份 CSV，只有管理者有）
+// 個股卡片用：外資／投信／自營固定三欄，上排當日、下排5日，每張卡片對齊
+function _instTableHtml(code){
+  if(!RS_DATA) return '';
+  var x = RS_DATA.byCode[code];
+  if(!x || x.f===null || x.f===undefined) return '';
+  var F = [['f','t','d'],['f5','t5',null]], L = ['當日','5日'];
+  if(!F[0].concat(F[1]).some(function(k){ return k && x[k]; })) return '';
+  function cell(k){
+    if(!k) return '<span></span>';
+    var lots = x[k], a = lots ? _instAmt(x, k) : null;
+    if(a===null) return '<span style="color:var(--text-dim)">–</span>';
+    return '<span style="display:flex;flex-wrap:wrap;column-gap:4px;align-items:baseline;white-space:nowrap;"><b style="color:'+_instCol(lots)+'">'+_instFmt(a)+'億</b>'
+      +'<span style="color:var(--text-dim);font-size:11px;">'+(lots>0?'+':'')+lots.toLocaleString()+'張</span></span>';
+  }
+  var hd = ['','外資','投信','自營'].map(function(t){ return '<span style="font-size:12px;color:var(--text-dim);">'+t+'</span>'; }).join('');
+  return '<div class="inst-tbl" style="display:grid;grid-template-columns:30px repeat(3,minmax(0,1fr));gap:2px 6px;margin-top:6px;max-width:480px;font-size:14px;line-height:1.45;">'+hd
+    + F.map(function(row,i){ return '<span style="font-size:12px;color:var(--text-dim);align-self:center;">'+L[i]+'</span>'+row.map(cell).join(''); }).join('')+'</div>';
+}
 function _instLineHtml(code){
   if(!RS_DATA) return '';
   var x = RS_DATA.byCode[code];
@@ -8020,7 +8038,7 @@ function loadRsqData(force){
 function _applyRsqToCards(){
   document.querySelectorAll('.card-inst[data-inst-code]').forEach(function(el){
     var c = el.getAttribute('data-inst-code');
-    el.innerHTML = _instLineHtml(c) + _vgLineHtml(c) + _rsqLineHtml(c);
+    el.innerHTML = _instTableHtml(c) + _vgLineHtml(c) + _rsqLineHtml(c);
   });
 }
 function _rsqDateLabel(){ var m=String(RSQ_DATA&&RSQ_DATA.date||'').match(/^\d{4}(\d\d)(\d\d)$/); return m ? (+m[1])+'/'+(+m[2]) : '--'; }
@@ -8218,7 +8236,7 @@ function _applyRsToCards(){
     el.replaceWith(tmp.firstChild);
   });
   document.querySelectorAll('.card-inst[data-inst-code]').forEach(function(el){
-    el.innerHTML = _instLineHtml(el.getAttribute('data-inst-code')) + _vgLineHtml(el.getAttribute('data-inst-code')) + _rsqLineHtml(el.getAttribute('data-inst-code'));
+    el.innerHTML = _instTableHtml(el.getAttribute('data-inst-code')) + _vgLineHtml(el.getAttribute('data-inst-code')) + _rsqLineHtml(el.getAttribute('data-inst-code'));
   });
 }
 
