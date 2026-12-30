@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="380"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="381"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -328,6 +328,10 @@ body.has-return .cards{padding-bottom:calc(114px + env(safe-area-inset-bottom))}
 .xq-hint{font-size:12px;color:#ffffffaa;white-space:nowrap}
 .xq-x{font-size:20px;cursor:pointer;padding:0 4px;color:#ffffffcc}
 #settings-modal .settings-menu-item{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;background:var(--bg-panel-alt);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-size:13.5px;line-height:1.35;padding:10px 6px;min-height:54px;cursor:pointer;box-sizing:border-box;}
+/* iPhone／iPad：整個網頁不捲動，改由 #app-scroll 這一塊捲。標題列、底部選單在它外面，捲動時不可能被一起帶走 */
+html.ios-shell,html.ios-shell body{height:100%;min-height:0;overflow:hidden;padding-top:0!important}
+#app-scroll{position:fixed;top:0;left:0;right:0;bottom:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html.ios-shell .cards{overflow:visible;min-height:100%}
 /* iPhone 固定列位移校正：用 translate（不是 transform），才不會跟其他動畫互相蓋掉 */
 body.vv-drift .hdr,body.vv-drift .fbar,body.vv-drift .sbar{translate:0 var(--vv-top,0px)}
 body.vv-drift .bbar,body.vv-drift #report-return-fab{translate:0 var(--vv-bot,0px)}
@@ -2941,8 +2945,8 @@ function cardScreenshot(e, el) {
   });
 
   // body padding 清零讓卡片貼頂
-  var savedPadding = document.body.style.paddingTop;
-  document.body.style.paddingTop = '8px';
+  var savedPadding = _padEl().style.paddingTop;
+  _padEl().style.paddingTop = '8px';
 
   // 底部留白，避免下面的提示banner擋住卡片內容（例如K線圖的日期軸）
   var cardsEl2 = document.querySelector('.cards');
@@ -2980,7 +2984,7 @@ function cardScreenshot(e, el) {
     el.classList.remove('shot');
     if (expBtn.parentNode) expBtn.parentNode.removeChild(expBtn);
     hidden.forEach(function(item) { item.el.style.display = item.disp; });
-    document.body.style.paddingTop = savedPadding;
+    _padEl().style.paddingTop = savedPadding;
     if (cardsEl2) cardsEl2.style.paddingBottom = savedCardsPadBottom;
     if (reportFabHadCustomBottom) reportFab.style.display = _reportReturnPending ? 'flex' : 'none';
     document.body.removeChild(tip);
@@ -3125,7 +3129,27 @@ function _jumpTop(){
   var a = document.activeElement; if(_isIOS && a && a.blur && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur(); // 先收鍵盤
   window.scrollTo({top:0, behavior:_isIOS?'auto':'smooth'}); _settleFixedBars();
 }
-function _kickScroll(){ var y = window.scrollY; window.scrollTo(0, y>0?y-1:1); window.scrollTo(0, y); }
+function _kickScroll(){ if(_appScroll){ _realScrollTo(0,0); return; } var y = window.scrollY; window.scrollTo(0, y>0?y-1:1); window.scrollTo(0, y); }
+function _padEl(){ return _appScroll || document.body; }
+var _appScroll = null, _realScrollTo = window.scrollTo.bind(window);
+// iPhone：把頁面內容（篩選標籤、檔數、卡片）包進 #app-scroll，並讓原本的 window.scrollTo／scrollY／scroll 事件都對應到它，其他程式不用改
+function _initIosShell(){
+  if(!_isIOS || _appScroll) return;
+  var box = document.createElement('div'); box.id = 'app-scroll';
+  var first = document.getElementById('fbar-tags-wrap'), cards = document.getElementById('cards');
+  if(!first || !cards) return;
+  var move = [first, document.querySelector('.cbar'), cards].filter(Boolean);
+  first.parentNode.insertBefore(box, first);
+  move.forEach(function(el){ box.appendChild(el); });
+  box.style.paddingTop = document.body.style.paddingTop || '95px';
+  document.documentElement.classList.add('ios-shell');
+  _appScroll = box;
+  window.scrollTo = function(a, b){ if(a && typeof a==='object') box.scrollTo(a); else box.scrollTo(a||0, b||0); };
+  Object.defineProperty(window, 'scrollY', {configurable:true, get:function(){ return box.scrollTop; }});
+  box.addEventListener('scroll', function(){ window.dispatchEvent(new Event('scroll')); }, {passive:true});
+  if('onscrollend' in window) box.addEventListener('scrollend', function(){ window.dispatchEvent(new Event('scrollend')); });
+  _realScrollTo(0, 0);
+}
 var _isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 // 跳到別的內容後：等版面穩定再請 iPhone 重算一次固定列位置
 function _settleFixedBars(){
@@ -3134,6 +3158,7 @@ function _settleFixedBars(){
 }
 function _nudgeFixedBars(){
   _fixVvDrift();
+  if(_appScroll) return; // iPhone 改用 #app-scroll 後不用再推
   ['bbar','report-return-fab'].forEach(function(id){
     var el = document.getElementById(id);
     if(!el || el.style.display==='none') return;
@@ -3144,6 +3169,7 @@ function _nudgeFixedBars(){
   });
 }
 (function(){
+  _initIosShell();
   var tmr = null;
   var later = function(){ clearTimeout(tmr); tmr = setTimeout(_nudgeFixedBars, 120); };
   window.addEventListener('scroll', later, {passive:true});
@@ -3342,7 +3368,8 @@ function fetchKData(code, interval, cb){
       var daily = data.data.map(function(c){
         return {d:c.date, o:parseFloat(c.open), h:parseFloat(c.max),
                 l:parseFloat(c.min), c:parseFloat(c.close), v:parseFloat(c.Trading_Volume)||0};
-      }).sort(function(a,b){return a.d>b.d?1:-1;});
+      }).filter(function(k){ return k.o>0 && k.h>0 && k.l>0 && k.c>0; }) // 整天沒成交的日子價格是0，畫進去會把圖和趨勢線拉歪
+        .sort(function(a,b){return a.d>b.d?1:-1;});
       if(interval==='W'){
         // 日K轉週K
         var weeks=[], cur=null;
@@ -10482,7 +10509,7 @@ function adjustPadding(){
   var sbar = document.querySelector('.sbar');
   if(hdr && fbar && sbar){
     var total = hdr.offsetHeight + fbar.offsetHeight + sbar.offsetHeight;
-    document.body.style.paddingTop = total + 'px';
+    _padEl().style.paddingTop = total + 'px';
     fbar.style.top = hdr.offsetHeight + 'px';
     sbar.style.top = (hdr.offsetHeight + fbar.offsetHeight) + 'px';
   }
