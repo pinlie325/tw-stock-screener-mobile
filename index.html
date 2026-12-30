@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="375"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="376"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -2536,6 +2536,10 @@ function getFilt(){
   var _hcatOn = !!(window._hcatCodes && window._hcatCodes.length);
   if(_hcatOn){
     d=d.filter(function(s){ return window._hcatCodes.indexOf(String(s.code))>=0; });
+    if(window._hcatCodes===window._heatCardCodes && RS_DATA && isAdminUser()){ // 族群月曆跳來的：不在今日選股Excel裡的補成簡易卡片
+      var _hh={}; d.forEach(function(s){ _hh[s.code]=1; });
+      window._hcatCodes.forEach(function(c){ if(!_hh[c] && EXCLUDE_CODES.indexOf(c)<0 && RS_DATA.byCode[c]){ var s=_rsOnlyStock(RS_DATA.byCode[c]); if(s) d=d.concat([s]); } });
+    }
   }
   if(!_hcatOn && sel.length) d=d.filter(function(s){return s.tags.some(function(t){return sel.indexOf(t)>=0;});});
   if(!_hcatOn && searchQ){
@@ -8547,8 +8551,91 @@ function _heatMembers(name){
     .sort(function(a,b){ return (b.pick?1:0)-(a.pick?1:0) || b.rank-a.rank; });
 }
 function _rsqHeatDate(){ var d=_rsRealDate(); return d.length===8 ? (+d.slice(4,6))+'/'+(+d.slice(6,8)) : '最近一次 RS 檔'; }
-function selHeat(el){ var k=el.getAttribute('data-g'); _heatSel = _heatSel===k ? '' : k; var b=document.getElementById('rs-board-body'), st=b.scrollTop; _fillHeat(); b.scrollTop=st;
+function selHeat(el){ var k=el.getAttribute('data-g'); _heatSel = _heatSel===k ? '' : k; _heatDay='';  var b=document.getElementById('rs-board-body'), st=b.scrollTop; _fillHeat(); b.scrollTop=st;
   var d=document.getElementById('heat-detail'); if(d && _heatSel) d.scrollIntoView({behavior:'smooth', block:'nearest'}); }
+// ── 點月曆某一天：列出當天5個族群的個股，後面標示屬於哪一族群 ──
+var _heatDay = '', _heatDayG = -1, _heatDayRows = {}, _heatDayErr = {}, _heatDayBusy = {};
+function selHeatDay(d){
+  var close = _heatDay===d;
+  _heatDay = close ? '' : d; _heatDayG = -1; _heatSel = '';
+  if(!close) _loadHeatDay(d);
+  _fillHeat();
+  var el = document.getElementById(close?'heat-cal':'heat-detail');
+  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function selHeatDayGroup(i){ _heatDayG = _heatDayG===i ? -1 : i; var b=document.getElementById('rs-board-body'), st=b.scrollTop; _fillHeat(); b.scrollTop=st; }
+function _heatDayGroups(d){ var x=((HEAT_DATA&&HEAT_DATA.days)||[]).filter(function(x){ return x.d===d; })[0]; return x ? x.g : []; }
+// 最新一天直接用已載入的RS檔；過去的日子向GAS要「當天」的漲幅（RS檔只有最新的漲跌）
+function _loadHeatDay(d){
+  if(d===_rsRealDate()){
+    var names = _heatDayGroups(d).map(function(g){ return g[0]; }), rows = [];
+    Object.keys(RS_DATA.byCode).forEach(function(c){
+      var x=RS_DATA.byCode[c], tags=(x.allInd||'').split(',').map(function(t){ return t.trim(); }), idx=[];
+      names.forEach(function(n,k){ if(tags.indexOf(n)>=0) idx.push(k); });
+      if(idx.length) rows.push([x.code, x.name, x.chg, idx]);
+    });
+    _heatDayRows[d] = rows; return;
+  }
+  if(_heatDayRows[d] || _heatDayBusy[d]) return;
+  _heatDayBusy[d]=true; delete _heatDayErr[d];
+  _gasTokenUrl(GAS_URL+'?action=heat&d='+d).then(function(u){ return fetchWithTimeout(u, 60000); })
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var j; try{ j=JSON.parse(t); }catch(pe){ throw new Error('伺服器回應異常'); }
+      if(!j.ok) throw new Error(j.error||'讀取失敗');
+      if(!j.rows) throw new Error('GAS「台股選股API」還沒加上單日個股，或還沒部署新版本');
+      _heatDayRows[d]=j.rows;
+    })
+    .catch(function(e){ _heatDayErr[d]=(e&&e.name==='AbortError')?'讀取逾時，請重試':((e&&e.message)||'讀取失敗'); })
+    .then(function(){ delete _heatDayBusy[d]; if(_heatDay===d){ var b=document.getElementById('rs-board-body'), st=b?b.scrollTop:0; _heatRefresh(); if(b) b.scrollTop=st; } });
+}
+// 🏆精選排前面，再依當天漲幅
+function _heatDayList(){
+  return (_heatDayRows[_heatDay]||[]).filter(function(r){ return _heatDayG<0 || r[3].indexOf(_heatDayG)>=0; })
+    .map(function(r){ var q=_rsqGet(r[0]); return {code:r[0], name:r[1], chg:r[2], g:r[3], pick:_rsqPick(r[0]), q:q}; })
+    .sort(function(a,b){ return (b.pick?1:0)-(a.pick?1:0) || (b.chg===null?-99:b.chg)-(a.chg===null?-99:a.chg) || (a.code<b.code?-1:1); });
+}
+function _heatDayHtml(c, card, h2, dim){
+  var d=_heatDay, gs=_heatDayGroups(d), dt=_heatDate(d), lbl=(dt.getMonth()+1)+'/'+dt.getDate();
+  // 5個族群各一色：排行裡的沿用原色，其他的從沒用到的顏色裡挑，標籤才分得出來
+  var cols=gs.map(function(g){ return c.color[g[0]]||''; });
+  cols=cols.map(function(x){ if(x) return x; var f=HEAT_COLORS.filter(function(k){ return cols.indexOf(k)<0; })[0]; cols.push(f); return f; });
+  var col=function(i){ return cols[i]; };
+  var h='<div id="heat-detail" style="'+card+'border-color:#58a6ff88;"><div style="display:flex;justify-content:space-between;gap:8px;"><div style="'+h2+'">'+lbl+'（'+'日一二三四五六'.charAt(dt.getDay())+'）最強族群的個股</div>'
+    +'<span onclick="selHeatDay(\''+d+'\')" style="cursor:pointer;color:var(--text-dim);font-size:16px;padding:0 4px;">✕</span></div>';
+  if(!_heatDayRows[d]){
+    return h+'<div style="'+dim+'padding:14px 0;">'+(_heatDayErr[d]
+      ? '讀不到這一天的個股：'+_rsEsc(_heatDayErr[d])+' <span onclick="_loadHeatDay(\''+d+'\');_fillHeat()" style="color:#58a6ff;cursor:pointer;">重試</span>'
+      : '<span class="retry-spin"></span> 讀取 '+lbl+' 的個股...')+'</div></div>';
+  }
+  var ms=_heatDayList(), latest=d===_rsRealDate();
+  h+='<div style="'+dim+'margin-bottom:8px;">漲跌是 '+lbl+' 當天'+(latest?'':'；🏆、短線RS、財務、位階是最新 '+_rsqHeatDate()+' 的資料')+'</div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'+gs.map(function(g,i){
+      var on=_heatDayG===i;
+      return '<button onclick="selHeatDayGroup('+i+')" style="cursor:pointer;font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:999px;border:1.5px solid '+col(i)+';background:'+(on?col(i):'transparent')+';color:'+(on?'#0d1117':col(i))+';">'+_rsEsc(g[0])+' '+_rsPct(g[1])+'</button>';
+    }).join('')+'</div>'
+    +'<button onclick="heatOpenCards()" style="width:100%;cursor:pointer;font-size:14.5px;font-weight:700;padding:10px;border-radius:9px;border:1px solid #58a6ff;background:#58a6ff22;color:#58a6ff;margin-bottom:6px;">🃏 看這 '+ms.length+' 檔的卡片</button>';
+  return h+ms.map(function(m){
+    var q=m.q;
+    return '<div onclick="jumpFromHeat(\''+_rsEsc(m.code)+'\')" style="display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border);cursor:pointer;">'
+      +'<span style="flex:1;min-width:0;font-size:14.5px;color:var(--text-primary);"><span style="color:#58a6ff;font-weight:700;">'+_rsEsc(m.code)+'</span> '+_rsEsc(m.name)+(m.pick?' 🏆':'')+' '
+      +m.g.map(function(i){ return '<span style="display:inline-block;font-size:11.5px;font-weight:600;line-height:1.5;padding:0 6px;margin:1px 2px;border-radius:5px;background:'+col(i)+'22;color:'+col(i)+';white-space:nowrap;">'+_rsEsc(gs[i][0])+'</span>'; }).join('')
+      +'<span style="display:block;font-size:12px;color:var(--text-dim);">短線RS '+(q&&q.rank!==null?Math.round(q.rank):'--')+'　財務 '+(q&&q.fin!==null?q.fin:'--')+'/7'+(q&&q.pos!==null?'　位階 '+Math.round(q.pos)+'%':'')+'</span></span>'
+      +'<span style="flex-shrink:0;font-size:14.5px;font-weight:600;'+_rsPctCls(m.chg)+'">'+_rsPct(m.chg)+'</span></div>';
+  }).join('')+'</div>';
+}
+// 進入這些股票的卡片（卡片一律是最新資料）；先關掉首頁的短線RS類篩選，避免又被篩掉
+function heatOpenCards(){
+  var codes=_heatDayList().map(function(m){ return m.code; });
+  if(!codes.length) return;
+  var gs=_heatDayGroups(_heatDay), dt=_heatDate(_heatDay), lbl=(dt.getMonth()+1)+'/'+dt.getDate()+' '+(_heatDayG<0?'最強族群':gs[_heatDayG][0]);
+  homeUpOn=homeTvOn=false; rsqFilter=''; rsqFinOn=false; _rsqFinAuto=false; posFilter=''; _renderRsqRow();
+  window._heatCardCodes = codes;
+  closeRsBoard();
+  jumpToCardWithFilter('', codes, lbl);
+  window.scrollTo({top:0});
+  _showReportReturnFab('返回族群月曆', function(){ clearHcatFilter(); _rsBoardTab='heat'; openRsBoard(); });
+}
 function jumpFromHeat(code){
   closeRsBoard();
   sel = []; window._hcatCodes = null; renderSelTags();
@@ -8593,16 +8680,17 @@ function _fillHeat(){
           +'<span style="flex-shrink:0;font-size:14.5px;font-weight:600;'+_rsPctCls(x.chg)+'">'+_rsPct(x.chg)+'</span></div>';
       }).join('') : '<div style="'+dim+'">目前的 RS 檔裡找不到這個族群</div>')+'</div>';
   }
+  if(_heatDay) html += _heatDayHtml(c, card, h2, dim);
   // 月曆
-  html += '<div style="'+card+'padding:12px 8px;"><div style="'+h2+'padding:0 6px;">📅 每天最強的 5 個族群</div><div style="'+dim+'padding:0 6px;margin-bottom:8px;">有顏色＝上面排行裡的族群，灰字＝其他</div>'
+  html += '<div id="heat-cal" style="'+card+'padding:12px 8px;"><div style="'+h2+'padding:0 6px;">📅 每天最強的 5 個族群</div><div style="'+dim+'padding:0 6px;margin-bottom:8px;">點某一天看當天的個股。有顏色＝上面排行裡的族群，灰字＝其他</div>'
     +'<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;">'
     +['一','二','三','四','五'].map(function(t){ return '<div style="text-align:center;font-size:12px;color:var(--text-dim);">'+t+'</div>'; }).join('')
     +c.weeks.slice().reverse().map(function(row){ return row.map(function(x){
-      return '<div style="background:var(--bg-panel-alt);border-radius:7px;padding:4px 3px 5px;min-width:0;'+(x.d===c.last?'outline:1.5px solid #58a6ff88;':'')+'">'
+      return '<div '+(x.g?'onclick="selHeatDay(\''+x.d+'\')" ':'')+'style="background:'+(x.d===_heatDay?'#58a6ff33':'var(--bg-panel-alt)')+';border-radius:7px;padding:4px 3px 5px;min-width:0;'+(x.g?'cursor:pointer;':'')+(x.d===c.last?'outline:1.5px solid #58a6ff88;':'')+'">'
         +'<div style="text-align:center;font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:3px;">'+x.lbl+'</div>'
         +(x.g ? x.g.map(function(g){
           var col=c.color[g[0]], on=_heatSel===g[0];
-          return '<div data-g="'+_rsEsc(g[0])+'" onclick="selHeat(this)" title="'+_rsEsc(g[0])+' 平均 '+_rsPct(g[1])+'，'+g[2]+' 檔" style="cursor:pointer;font-size:11px;line-height:1.3;padding:2px 1px;text-align:center;overflow-wrap:anywhere;border-radius:4px;'
+          return '<div title="'+_rsEsc(g[0])+' 平均 '+_rsPct(g[1])+'，'+g[2]+' 檔" style="font-size:11px;line-height:1.3;padding:2px 1px;text-align:center;overflow-wrap:anywhere;border-radius:4px;'
             +(col?'font-weight:700;color:'+col+';':'color:var(--text-dim);')+(on?'background:#58a6ff33;':'')+'">'+_rsEsc(g[0])+'</div>';
         }).join('') : '<div style="text-align:center;font-size:11px;color:var(--text-dim);padding:6px 0;">'+(x.future?'':'無資料')+'</div>')+'</div>';
     }).join(''); }).join('')+'</div></div>'
