@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="378"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="379"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -8012,7 +8012,7 @@ function toggleHomeBase(k){ if(k==='up') homeUpOn=!homeUpOn; else homeTvOn=!home
 var _rsqMoreOpen = false; // 「更多」是否展開（預設收合，只留最常用的三顆）
 var _rsqFinAuto = false; // 財務條件是不是按「全面強勢」時自動帶上的
 var RSQ_TYPES = {
-  P:{e:'🏆', lbl:'強勢精選',     c:'#f0b429', bg:'#f0b42922', desc:'全面強勢＋財務≥6分＋成交值≥1億。2025～2026兩年回測 +105%（大盤 +67%），勝率約44%，須搭配停損10%；過去績效不代表未來'},
+  P:{e:'🏆', lbl:'強勢精選',     c:'#f0b429', bg:'#f0b42922', desc:'全面強勢＋財務≥6分＋成交值≥1億。用來縮小範圍，不是買進訊號。近3年回測（隔天開盤買、停損10%、最多抱20天）+126%，大盤約 +116%，多扣一點成本就差不多；過去績效不代表未來'},
   A:{e:'🔥', lbl:'全面強勢',     c:'#f85149', bg:'#f8514922', desc:'排名≥80，5／10／20／60日相對強度都是正的'},
   B:{e:'⚡', lbl:'強勢但有雜音', c:'#ff7b39', bg:'#ff7b3922', desc:'排名≥80，但至少一個週期的相對強度不是正的'},
   C:{e:'🌱', lbl:'剛轉強',       c:'#d29922', bg:'#d2992222', desc:'排名21～79，5日和10日已轉正，20日還沒轉正'},
@@ -8186,7 +8186,7 @@ function _renderRsqRow(){
     +'<button onclick="_rsqMoreOpen=!_rsqMoreOpen;_renderRsqRow()" style="flex-shrink:0;white-space:nowrap;cursor:pointer;font-size:13px;padding:5px 4px;background:none;border:none;color:var(--text-dim);">更多'+(more?' ▴':' ▾')+'</button></div>';
   if(more) html+='<div style="'+line+'flex-wrap:wrap;">'+upChip()+tvChip()+['A','B','C','D'].map(typeChip).join('')+(hp?posChip('M')+posChip('H'):'')+'</div>';
   var note=[];
-  if(rsqFilter) note.push(rsqFilter==='P' ? '強勢＋財務好＋成交值≥1億，記得停損10%' : RSQ_TYPES[rsqFilter].desc);
+  if(rsqFilter) note.push(rsqFilter==='P' ? '強勢＋財務好＋成交值≥1億，縮小範圍用，不是買進訊號；進場記得停損10%' : RSQ_TYPES[rsqFilter].desc);
   if(posFilter) note.push(POS_TYPES[posFilter].desc);
   if(rsqFilter && rsqFilter!=='P' && rsqFinOn && RSQ_DATA.cnt[rsqFilter]>RSQ_DATA.cntFin[rsqFilter])
     note.push('<span onclick="toggleRsqFin()" style="cursor:pointer;color:#58a6ff;text-decoration:underline;">另有 '+(RSQ_DATA.cnt[rsqFilter]-RSQ_DATA.cntFin[rsqFilter])+' 檔財務未達6分，點此顯示</span>');
