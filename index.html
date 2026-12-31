@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="383"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="384"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -3138,7 +3138,7 @@ function _initIosShell(){
   var box = document.createElement('div'); box.id = 'app-scroll';
   var first = document.getElementById('fbar-tags-wrap'), cards = document.getElementById('cards');
   if(!first || !cards) return;
-  var move = [first, document.querySelector('.cbar'), cards].filter(Boolean);
+  var move = [first, document.getElementById('rsq-row'), document.querySelector('.cbar'), cards].filter(Boolean);
   first.parentNode.insertBefore(box, first);
   move.forEach(function(el){ box.appendChild(el); });
   box.style.paddingTop = document.body.style.paddingTop || '95px';
