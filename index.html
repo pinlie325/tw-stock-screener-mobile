@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="387"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="388"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -206,6 +206,11 @@ body.has-return .cards{padding-bottom:calc(114px + env(safe-area-inset-bottom))}
 .cpat-666{background:#3a2a00;color:#ffd700;border:1px solid #ffd70088;font-weight:700}
 .card-cnyes{font-size:11px;color:var(--text-secondary);text-decoration:none;background:var(--bg-panel-alt);border:1px solid var(--border);border-radius:4px;padding:2px 6px;white-space:nowrap;flex-shrink:0;align-self:center}
 .card-cnyes:active{background:var(--border)}
+/* 公司一句話簡介：點了開 Yahoo 股市的公司基本資料 */
+.co-link{color:inherit;text-decoration:none;-webkit-touch-callout:none;display:inline-block;padding:3px 0;margin:-3px 0}
+.co-link::after{content:'›';margin-left:5px;color:#58a6ff;font-weight:700}
+.co-link:active{opacity:.6}
+.card.shot .co-link::after,.card.shot .co-empty{display:none}
 .card-line{font-size:11px;color:var(--text-secondary);text-decoration:none;background:var(--bg-panel-alt);border:1px solid var(--border);border-radius:4px;padding:2px 6px;white-space:nowrap;flex-shrink:0;align-self:center}
 .card-line:active{background:var(--border)}
 .card-line:active{background:#05a847}
@@ -2713,7 +2718,7 @@ function render(){
               +'<button class="card-cam" onclick="event.stopPropagation();openNoteEdit(\''+s.code+'\',\''+s.name.replace(/'/g,"\\'")+'\',\'shared\')">'+(sharedNoteMap[s.code]?'💬':'💬+')+'</button>'
             +'</div>'
           +'<div class="card-pattern" id="pattern-'+s.code+'"></div>'
-          +(s.position?'<div class="card-pos">'+s.position+'</div>':'')
+          +'<div class="card-pos'+(s.position?'':' co-empty')+'"><a class="co-link" href="https://tw.stock.yahoo.com/quote/'+s.code+'/profile" target="_blank" rel="noopener" title="看公司基本資料（Yahoo股市）" onclick="event.stopPropagation()">'+(s.position||'公司簡介')+'</a></div>'
         +'</div>'
         +'<div class="card-industry-tags" style="display:grid;grid-template-columns:repeat(2,auto);justify-content:end;gap:3px;flex-shrink:0;max-width:55%">'
           +(showTags.length?showTags.map(function(t){
