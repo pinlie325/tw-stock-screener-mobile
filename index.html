@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="385"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="386"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -10704,12 +10704,12 @@ window.addEventListener('load', function(){
 window.addEventListener('resize', adjustPadding);
 
 // ── 欄寬拖曳把手（桌機兩欄檢視，中間欄縫，參考Tide潮汐：拖曳調整寬度、雙擊還原預設） ──
-var _colSplit = parseFloat(localStorage.getItem('cardsColSplit')) || 50; // 左欄佔比%
+var _colSplit = 50; // 左欄佔比%：每次打開都是平均兩排，拖曳只影響當下，不記住
+try{ localStorage.removeItem('cardsColSplit'); }catch(e){}
 var _crDragging = false, _crStartX = 0, _crStartSplit = 50;
 function _applyColSplit(pct){
-  pct = Math.max(25, Math.min(75, pct));
+  pct = Math.max(35, Math.min(65, pct));
   _colSplit = pct;
-  try{ localStorage.setItem('cardsColSplit', pct); }catch(e){}
   _syncColSplitToDOM();
 }
 // 手機是單欄(1fr)，桌機才是可拖曳的兩欄比例；用grid的百分比欄寬不會自動扣掉欄縫(gap)，
@@ -10726,6 +10726,7 @@ function toggleTwoCol(){
   _twoCol = !_twoCol;
   try{ localStorage.setItem('cardsTwoCol', _twoCol?'1':'0'); }catch(e){}
   document.body.classList.toggle('two-col', _twoCol);
+  _colSplit = 50;
   _syncColSplitToDOM();
 }
 function _syncColSplitToDOM(){
