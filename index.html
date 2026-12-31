@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="390"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="391"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -4829,8 +4829,8 @@ var conceptFilter = null;
 
 var NOTE_GAS_URL = 'https://script.google.com/macros/s/AKfycbz2qxVYgYeowc4wRACEjFpxyAlsQjJIVOPjmHBQI5RxqcgVADPbTeDaMkO5X0jkKvbeYw/exec';
 
-// ── 策略標籤（2026/12/31）：管理者改讀雲端「各選股策略個股-日期.xlsx」（GAS action=strategy），每個工作表一個策略
-//    讀不到時沿用舊的策略試算表；會員維持原本的來源 ──
+// ── 策略標籤（2026/12/31）：管理者和會員都讀雲端「各選股策略個股-日期.xlsx」（GAS action=strategy），每個工作表一個策略
+//    讀不到時沿用舊的策略試算表 ──
 var strategyFile = null;       // {date, list:[{n:顯示名稱, codes:[]}]}
 var STRATEGY_BROAD = 300;      // 超過這個檔數的策略太寬鬆，不放到卡片上，只在 📌 裡篩選
 var STRATEGY_CARD_MAX = 3;     // 卡片上最多直接顯示幾個，其餘收成 +N
@@ -4874,7 +4874,7 @@ function _fillStrategyTags(card, tags){
 }
 
 function autoLoadStrategies(){
-  if(isAdminUser()) loadStrategyFile();
+  loadStrategyFile(); // 2027/01/01：會員也開放看策略
   if(strategyFile) return;
   fetch(STRATEGY_GAS_URL)
     .then(function(r){return r.json();})
