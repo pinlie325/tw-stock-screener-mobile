@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="389"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="390"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -8662,15 +8662,19 @@ function _renderInstHtml(b){
     return '<div style="'+card+'"><div style="'+h2+'">🏛️ 法人今天買什麼</div><div style="'+dim+'">這份 RS 檔沒有三大法人欄位。XQ「RS強勢股_財務法人」腳本加上外資／投信／自營買賣超後重新匯出即可。</div></div>';
   }
   var L = RS_DATA.list;
-  function sum(fld){ var t=0; L.forEach(function(x){ var a=_instAmt(x,fld); if(a!==null) t+=a; }); return t; }
+  // 合計拆成上市（se）／上櫃（tp），方便跟只算上市的「加權指數」籌碼資料對照
+  function sum(fld){ var o={all:0,se:0,tp:0}; L.forEach(function(x){ var a=_instAmt(x,fld); if(a===null) return; o.all+=a; var e=getExchange(x.code); if(e==='TWSE') o.se+=a; else if(e==='TPEX') o.tp+=a; }); return o; }
   var sf=sum('f'), st=sum('t'), sd=sum('d');
   var html = '<div style="'+card+'"><div style="'+h2+'">🏛️ 法人今天買什麼</div>'
-    +'<div style="'+dim+'">金額 = 買賣超張數 × 股價，單位億元。資料日同 RS 檔，晚上匯出才是當天法人資料。</div>'
+    +'<div style="'+dim+'">張數 × 股價估算，單位億元，不含 ETF。晚上匯出才是當天法人資料。</div>'
     +'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0;">';
   [['外資',sf],['投信',st],['自營',sd]].forEach(function(p){
     html += '<div style="background:var(--bg-panel-alt);border-radius:8px;padding:8px;text-align:center;">'
       +'<div style="font-size:12px;color:var(--text-secondary)">'+p[0]+'合計</div>'
-      +'<div style="font-size:18px;font-weight:700;color:'+_instCol(p[1])+'">'+_instFmt(p[1])+' 億</div></div>';
+      +'<div style="font-size:18px;font-weight:700;color:'+_instCol(p[1].all)+'">'+_instFmt(p[1].all)+' 億</div>'
+      +'<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:13px;line-height:1.7;">'
+      +[['上市',p[1].se],['上櫃',p[1].tp]].map(function(q){ return '<div style="display:flex;justify-content:space-between;white-space:nowrap;"><span style="color:var(--text-secondary)">'+q[0]+'</span><b style="color:'+_instCol(q[1])+'">'+_instFmt(q[1])+'</b></div>'; }).join('')
+      +'</div></div>';
   });
   html += '</div><div id="inst-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">';
   INST_TABS.forEach(function(t){
