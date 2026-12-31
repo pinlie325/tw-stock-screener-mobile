@@ -3818,7 +3818,7 @@ function drawKChart(canvas, data){
     ctx.fillStyle=color; ctx.fillRect(x-barW/2, oy, barW, bh);
     ctx.strokeStyle=color; ctx.lineWidth=1;
     ctx.beginPath(); ctx.moveTo(x,py(d.h)); ctx.lineTo(x,oy); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x,cy+bh); ctx.lineTo(x,py(d.l)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x,Math.min(oy+bh,py(d.l))); ctx.lineTo(x,py(d.l)); ctx.stroke();
   });
   // 右欄＝最後一根的高／現價(實心底)／低；左欄＝壓力／支撐（趨勢線延伸到最後一根的價位）
   canvas._tagsL = []; // 左欄壓力／支撐標籤的位置，查價線的價位碰到時先遮掉
