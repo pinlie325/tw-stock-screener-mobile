@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="381"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="382"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -4764,11 +4764,57 @@ var conceptFilter = null;
 
 var NOTE_GAS_URL = 'https://script.google.com/macros/s/AKfycbz2qxVYgYeowc4wRACEjFpxyAlsQjJIVOPjmHBQI5RxqcgVADPbTeDaMkO5X0jkKvbeYw/exec';
 
+// ── 策略標籤（2026/12/31）：管理者改讀雲端「各選股策略個股-日期.xlsx」（GAS action=strategy），每個工作表一個策略
+//    讀不到時沿用舊的策略試算表；會員維持原本的來源 ──
+var strategyFile = null;       // {date, list:[{n:顯示名稱, codes:[]}]}
+var STRATEGY_BROAD = 300;      // 超過這個檔數的策略太寬鬆，不放到卡片上，只在 📌 裡篩選
+var STRATEGY_CARD_MAX = 3;     // 卡片上最多直接顯示幾個，其餘收成 +N
+function _strategyLabel(n){ return String(n).replace(/^\d+\./,'').trim(); } // 「531.大戶進散戶出」→「大戶進散戶出」
+function _buildStrategyFile(d){
+  var list = (d.list||[]).map(function(x){ return {n:_strategyLabel(x[0]), codes:x[1]||[]}; });
+  if(!list.length) return false;
+  var map = {};
+  // 檔數少的策略比較有參考性，排前面
+  list.filter(function(x){ return x.codes.length && x.codes.length<=STRATEGY_BROAD; })
+    .sort(function(a,b){ return a.codes.length-b.codes.length; })
+    .forEach(function(x){ x.codes.forEach(function(c){ var t = map[c] = map[c] || []; if(t.indexOf(x.n)<0) t.push(x.n); }); });
+  strategyFile = {date:String(d.date||''), list:list};
+  strategyMap = map;
+  return true;
+}
+function loadStrategyFile(){
+  return _gasTokenUrl(GAS_URL+'?action=strategy').then(function(u){ return fetchWithTimeout(u, 45000); })
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      var d; try{ d=JSON.parse(t); }catch(pe){ throw new Error('伺服器回應異常'); }
+      if(!d.ok) throw new Error(/未知的 action/.test(d.error||'') ? 'GAS「台股選股API」還沒加上策略標籤，或還沒部署新版本' : (d.error||'讀取失敗'));
+      if(!_buildStrategyFile(d)) throw new Error('策略檔沒有內容');
+      window._strategyErr = null;
+      applyStrategies();
+    })
+    .catch(function(e){ window._strategyErr=(e&&e.name==='AbortError')?'讀取逾時':((e&&e.message)||'讀取失敗'); console.warn('strategy file:', e); });
+}
+// 把策略標籤放到卡片上：最多3個，其餘收成 +N（點了展開）
+function _fillStrategyTags(card, tags){
+  card.querySelectorAll('.card-strategy-bar > .stag:not(.card-group-badge)').forEach(function(el){ el.remove(); });
+  if(!tags || !tags.length) return;
+  var bar = getOrCreateStrategyBar(card);
+  var add = function(t){ var span=document.createElement('span'); span.className='stag'; span.textContent=t; bar.appendChild(span); return span; };
+  var max = tags.length<=STRATEGY_CARD_MAX+1 ? tags.length : STRATEGY_CARD_MAX; // 只多一個就直接顯示，不用收
+  tags.slice(0,max).forEach(add);
+  if(tags.length>max){
+    var more = add('+'+(tags.length-max)); more.title = tags.slice(max).join('、'); more.style.cursor='pointer';
+    more.onclick = function(ev){ ev.stopPropagation(); more.remove(); tags.slice(max).forEach(add); };
+  }
+}
+
 function autoLoadStrategies(){
+  if(isAdminUser()) loadStrategyFile();
+  if(strategyFile) return;
   fetch(STRATEGY_GAS_URL)
     .then(function(r){return r.json();})
     .then(function(d){
-      if(!d.ok) return;
+      if(!d.ok || strategyFile) return; // 已經讀到新的策略檔，就不要被舊來源蓋掉
       strategyMap = d.strategies || {};
       var count = Object.keys(strategyMap).filter(function(k){return k!=='#ERROR!';}).length;
       if(count > 0){
@@ -4821,16 +4867,7 @@ function applyCardExtras(){
 
     if(hasStrategies){
       var tags = strategyMap[code] || strategyMap[String(parseInt(code))] || [];
-      card.querySelectorAll('.card-strategy-bar > .stag:not(.card-group-badge)').forEach(function(el){ el.remove(); });
-      if(tags && tags.length){
-        var sbar2 = getOrCreateStrategyBar(card);
-        tags.forEach(function(t){
-          var span = document.createElement('span');
-          span.className = 'stag';
-          span.textContent = t;
-          sbar2.appendChild(span);
-        });
-      }
+      _fillStrategyTags(card, tags);
       var emptyBar = card.querySelector('.card-strategy-bar');
       if(emptyBar && !emptyBar.children.length) emptyBar.remove();
     }
@@ -4898,16 +4935,7 @@ function applyStrategies(){
     if(!code) return;
     var tags = strategyMap[code] || strategyMap[String(parseInt(code))] || [];
     // 只移除舊的策略標籤（.stag），不動集團徽章（.card-group-badge）
-    card.querySelectorAll('.card-strategy-bar > .stag:not(.card-group-badge)').forEach(function(el){ el.remove(); });
-    if(tags && tags.length){
-      var bar = getOrCreateStrategyBar(card);
-      tags.forEach(function(t){
-        var span = document.createElement('span');
-        span.className = 'stag';
-        span.textContent = t;
-        bar.appendChild(span);
-      });
-    }
+    _fillStrategyTags(card, tags);
     // 如果策略列已經空了（沒有策略標籤也沒有集團徽章），順手清掉空列
     var emptyBar = card.querySelector('.card-strategy-bar');
     if(emptyBar && !emptyBar.children.length) emptyBar.remove();
@@ -6594,7 +6622,24 @@ function renderCompareTable(){
   wrap.innerHTML = head + body;
 }
 
+// 新策略檔的 📌 視窗：有個股的策略依檔數由少到多，沒有的收在最下面一行
+function _strategyFileHtml(){
+  var has = strategyFile.list.filter(function(x){ return x.codes.length; }).sort(function(a,b){ return a.codes.length-b.codes.length; });
+  var none = strategyFile.list.filter(function(x){ return !x.codes.length; });
+  var d = strategyFile.date, lbl = d.length===8 ? (+d.slice(4,6))+'/'+(+d.slice(6,8)) : '--';
+  return '<div style="width:100%;font-size:12.5px;color:var(--text-dim);line-height:1.6;">依 '+lbl+' 收盤資料選出。檔數越少，條件越嚴</div>'
+    +has.map(function(x){
+      return '<button data-s="'+_rsEsc(x.n)+'" onclick="applyStratFilter(this.getAttribute(\'data-s\'))" style="background:#1a2a3a;color:#58a6ff;border:1px solid #1f6feb55;border-radius:6px;font-size:13px;padding:8px 14px;cursor:pointer;text-align:left">'
+        +_rsEsc(x.n)+'<span style="color:var(--text-dim);font-size:11px;margin-left:6px">'+x.codes.length+'支</span></button>';
+    }).join('')
+    +(none.length?'<div style="width:100%;font-size:12.5px;color:var(--text-dim);line-height:1.7;margin-top:4px;">當日沒有個股：'+none.map(function(x){ return _rsEsc(x.n); }).join('、')+'</div>':'');
+}
 function openStrategyFilter(){
+  if(strategyFile){
+    document.getElementById('strategy-list').innerHTML = _strategyFileHtml();
+    document.getElementById('strategy-modal').style.display = 'flex';
+    return;
+  }
   var stratNames = {};
   Object.keys(strategyMap).forEach(function(code){
     (strategyMap[code]||[]).forEach(function(s){ stratNames[s]=true; });
@@ -6614,6 +6659,11 @@ function applyStratFilter(stratName){
   var codes = Object.keys(strategyMap).filter(function(c){
     return (strategyMap[c]||[]).indexOf(stratName) >= 0;
   });
+  if(strategyFile){
+    var _sf = strategyFile.list.filter(function(x){ return x.n===stratName; })[0];
+    codes = _sf ? _sf.codes.slice() : [];
+    window._heatCardCodes = codes; // 不在今日選股Excel裡的，也補成簡易卡片
+  }
   window._hcatCodes = codes;
   sel = [];
   renderSelTags();
