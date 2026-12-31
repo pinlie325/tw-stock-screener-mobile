@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="382"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="383"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -1497,7 +1497,7 @@ function adminRemoveUser(email){
 <div id="strategy-modal" style="display:none;position:fixed;inset:0;background:#000a;z-index:9998;align-items:center;justify-content:center;padding:16px;box-sizing:border-box">
   <div style="background:var(--bg-panel);border:1px solid var(--border);border-radius:12px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg-panel);border-radius:12px 12px 0 0">
-      <span style="font-size:15px;font-weight:700;color:var(--text-primary)">📌 策略篩選</span>
+      <span style="font-size:15px;font-weight:700;color:var(--text-primary)">📌 策略篩選 <span id="strategy-date" style="font-size:12px;font-weight:400;color:var(--text-dim)"></span></span>
       <button onclick="document.getElementById('strategy-modal').style.display='none'" style="background:none;border:none;color:var(--text-secondary);font-size:20px;cursor:pointer">✕</button>
     </div>
     <div id="strategy-list" style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px"></div>
@@ -6622,19 +6622,20 @@ function renderCompareTable(){
   wrap.innerHTML = head + body;
 }
 
-// 新策略檔的 📌 視窗：有個股的策略依檔數由少到多，沒有的收在最下面一行
+// 📌 視窗：所有按鈕同寬對齊，檔數由少到多；當日沒有個股的策略不顯示
+function _strategyBtns(items){
+  return '<div style="width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">'
+    +items.sort(function(a,b){ return a.c-b.c; }).map(function(x){
+      return '<button data-s="'+_rsEsc(x.n)+'" onclick="applyStratFilter(this.getAttribute(\'data-s\'))" style="background:#1a2a3a;color:#58a6ff;border:1px solid #1f6feb55;border-radius:6px;font-size:13px;min-height:40px;padding:6px 10px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;box-sizing:border-box">'
+        +'<span style="min-width:0;line-height:1.3">'+_rsEsc(x.n)+'</span><span style="color:var(--text-dim);font-size:11px;flex:none">'+x.c+'</span></button>';
+    }).join('')+'</div>';
+}
 function _strategyFileHtml(){
-  var has = strategyFile.list.filter(function(x){ return x.codes.length; }).sort(function(a,b){ return a.codes.length-b.codes.length; });
-  var none = strategyFile.list.filter(function(x){ return !x.codes.length; });
-  var d = strategyFile.date, lbl = d.length===8 ? (+d.slice(4,6))+'/'+(+d.slice(6,8)) : '--';
-  return '<div style="width:100%;font-size:12.5px;color:var(--text-dim);line-height:1.6;">依 '+lbl+' 收盤資料選出。檔數越少，條件越嚴</div>'
-    +has.map(function(x){
-      return '<button data-s="'+_rsEsc(x.n)+'" onclick="applyStratFilter(this.getAttribute(\'data-s\'))" style="background:#1a2a3a;color:#58a6ff;border:1px solid #1f6feb55;border-radius:6px;font-size:13px;padding:8px 14px;cursor:pointer;text-align:left">'
-        +_rsEsc(x.n)+'<span style="color:var(--text-dim);font-size:11px;margin-left:6px">'+x.codes.length+'支</span></button>';
-    }).join('')
-    +(none.length?'<div style="width:100%;font-size:12.5px;color:var(--text-dim);line-height:1.7;margin-top:4px;">當日沒有個股：'+none.map(function(x){ return _rsEsc(x.n); }).join('、')+'</div>':'');
+  return _strategyBtns(strategyFile.list.filter(function(x){ return x.codes.length; }).map(function(x){ return {n:x.n, c:x.codes.length}; }));
 }
 function openStrategyFilter(){
+  var sd = strategyFile ? strategyFile.date : '';
+  document.getElementById('strategy-date').textContent = sd.length===8 ? (+sd.slice(4,6))+'/'+(+sd.slice(6,8)) : '';
   if(strategyFile){
     document.getElementById('strategy-list').innerHTML = _strategyFileHtml();
     document.getElementById('strategy-modal').style.display = 'flex';
@@ -6645,11 +6646,9 @@ function openStrategyFilter(){
     (strategyMap[code]||[]).forEach(function(s){ stratNames[s]=true; });
   });
   var names = Object.keys(stratNames).sort();
-  var html = names.map(function(n){
-    var count = Object.keys(strategyMap).filter(function(c){ return (strategyMap[c]||[]).indexOf(n)>=0; }).length;
-    return '<button onclick="applyStratFilter(\''+n+'\')" style="background:#1a2a3a;color:#58a6ff;border:1px solid #1f6feb55;border-radius:6px;font-size:13px;padding:8px 14px;cursor:pointer;text-align:left">'
-      +n+'<span style="color:var(--text-dim);font-size:11px;margin-left:6px">'+count+'支</span></button>';
-  }).join('');
+  var html = names.length ? _strategyBtns(names.map(function(n){
+    return {n:n, c:Object.keys(strategyMap).filter(function(c){ return (strategyMap[c]||[]).indexOf(n)>=0; }).length};
+  })) : '';
   document.getElementById('strategy-list').innerHTML = html || '<div style="color:var(--text-secondary);padding:8px">尚未載入策略資料</div>';
   document.getElementById('strategy-modal').style.display = 'flex';
 }
