@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="391"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="392"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -2569,6 +2569,14 @@ function _vgCheck(code){
     var ok = rule.test(v); if(ok) n++; return {rule:rule, v:v, ok:ok}; });
   return {items:items, n:n, all:n===VG_RULES.length};
 }
+// 股價淨值比（股價÷每股淨值）、ROE（近4季EPS÷每股淨值）：只當參考，不列入績優價值的條件
+function _pbOf(s){ return s && s.bvps>0 && s.volume>0 ? s.volume/s.bvps : null; }
+function _vgRefHtml(code){
+  var s = (D_RAW||[]).find(function(x){ return x.code===code; }), pb = _pbOf(s);
+  if(pb===null) return '';
+  var roe = RS_DATA.byCode[code].eps4/s.bvps*100;
+  return '<span title="參考用，不列入條件。P/B＝本益比×ROE；ROE＝近4季EPS÷每股淨值" style="white-space:nowrap;color:var(--text-dim)">參考 P/B '+pb.toFixed(1)+'倍・ROE '+roe.toFixed(0)+'%</span>';
+}
 function _vgLineHtml(code){
   if(typeof isAdminUser==='function' && !isAdminUser()) return '';
   var c = _vgCheck(code);
@@ -2580,7 +2588,7 @@ function _vgLineHtml(code){
     var txt = it.v===null||it.v===undefined ? '--' : it.rule.fmt(it.v);
     return '<span title="標準 '+it.rule.std+'" style="white-space:nowrap;color:'+(it.ok?'#f85149':'var(--text-dim)')+'">'+it.rule.label+' '+txt+(it.ok?' ✓':' ✗')+'</span>';
   }).join('');
-  return '<div style="display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:13px;line-height:1.5;">'+head+chips+'</div>';
+  return '<div style="display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:13px;line-height:1.5;">'+head+chips+_vgRefHtml(code)+'</div>';
 }
 var newsFilterOn = false;
 function toggleNewsFilter(){
@@ -2743,7 +2751,7 @@ function render(){
         +(function(){var bias=s.pct!==null?s.pct:null;var biasc=bias!==null?(bias>0?'up':bias<0?'dn':''):'';return '<div class="cg-item"><div class="cg-lbl">漲跌幅%</div><div class="cg-val '+biasc+'">'+(bias!==null?((bias>0?'+':'')+bias.toFixed(1)):'--')+'</div></div>';})()
         +'<div class="cg-item"><div class="cg-lbl">成交值(億)</div><div class="cg-val">'+(s.turnval!==null?s.turnval.toFixed(1):'--')+'</div></div>'
         +'<div class="cg-item"><div class="cg-lbl">股本(億)</div><div class="cg-val">'+(s.capital!==null?s.capital.toFixed(1):'--')+'</div></div>'
-        +'<div class="cg-item admin-only"><div class="cg-lbl">每股淨值</div><div class="cg-val">'+(s.bvps!==null?s.bvps.toFixed(1):'--')+'</div></div>'
+        +'<div class="cg-item admin-only">'+(function(){ var pb=_pbOf(s); return pb===null ? '<div class="cg-lbl">每股淨值</div>' : '<div class="cg-lbl" title="每股淨值；P/B＝股價÷每股淨值" style="display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap">淨值<span style="font-size:10px"><b style="font-weight:600;color:var(--text-primary)">'+(pb<10?pb.toFixed(1):Math.round(pb))+'</b>倍</span></div>'; })()+'<div class="cg-val">'+(s.bvps!==null?s.bvps.toFixed(1):'--')+'</div></div>'
         +'<div class="cg-item admin-only"><div class="cg-lbl">融資%</div><div class="cg-val '+mc+'">'+(s.margin!==null?s.margin.toFixed(1):'--')+'</div></div>'
                 +(function(){var roe=s.roe;var roec=roe!==null?(roe>=3.75?'up':roe<1.25?'dn':''):'';return '<div class="cg-item admin-only"><div class="cg-lbl">單季ROE%</div><div class="cg-val '+roec+'">'+(roe!==null?roe.toFixed(1):'--')+'</div></div>';})()
         +_rsCellHtml(s)
