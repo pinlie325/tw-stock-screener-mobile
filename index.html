@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0d1117">
-<meta name="app-build" content="392"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
+<meta name="app-build" content="393"><!-- 網頁版本號：每次上傳新版都要+1，已開啟的網頁才會偵測到新版並自動更新 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -9351,6 +9351,8 @@ var MACRO_CHART_KEYS = ['dxy','twd','vix'];
 var MACRO_CHART_SHOW = 63; // 畫面上顯示約3個月（63根日K），前面的資料拿來算均線，也可以左右拖曳往前看
 var _macroChartCache = {};  // key -> {t:抓取時間, bars:[[日期,開,高,低,收],...]}
 var _macroChartLayout = {}; // key -> 繪圖座標，給手指/滑鼠查看某一天用
+var _macroChartShow = {};   // key -> 目前顯示幾根（兩指縮放／Ctrl＋滾輪），預設 MACRO_CHART_SHOW
+var MACRO_CHART_MIN = 20, MACRO_CHART_MAX = 200;
 var _macroChartOffset = {}; // key -> 往左偏移的K棒數（0=最新）
 var MACRO_TREND_FLAT = {dxy:0.02, twd:0.015, vix:0.15}; // 趨勢線每根斜率小於此%視為走平（三者波動大小差很多）
 function _macroChartBlockHtml(k){
@@ -9361,9 +9363,10 @@ function _macroChartBlockHtml(k){
       +'<span><b style="color:#d29922">━</b> MA20(月線)</span><span><b style="color:#a371f7">━</b> MA60(季線)</span>'
       +'<span><b style="color:#58a6ff">┅</b> 布林通道</span><span><b style="color:#39c5cf">━</b> 趨勢線</span><span>下方：KD(9) <b style="color:#58a6ff">K</b> / <b style="color:#d29922">D</b></span>'
       +'<span style="margin-left:auto;display:flex;gap:6px;">'
-        +'<button id="macro-latest-'+k+'" class="yf-trend" style="display:none;" onclick="event.stopPropagation();_macroChartOffset[\''+k+'\']=0;_drawMacroChart(\''+k+'\')">⏩ 回最新</button>'
+        +'<button id="macro-latest-'+k+'" class="yf-trend" style="display:none;" onclick="event.stopPropagation();_macroChartOffset[\''+k+'\']=0;_macroChartShow[\''+k+'\']=0;_drawMacroChart(\''+k+'\')">⏩ 回最新</button>'
         +'<button class="yf-trend'+(kTrendOn?' on':'')+'" onclick="event.stopPropagation();toggleKTrend()" title="自動畫出壓力線／支撐線">趨勢線</button>'
       +'</span>'
+      +'<span style="flex-basis:100%;color:var(--text-dim)">👆 左右滑看更早・兩指縮放・點一下看當天</span>'
     +'</div>'
     +'<div id="macro-trend-'+k+'" style="display:none;font-size:13px;color:var(--text-secondary);line-height:1.6;margin-top:6px;"></div>'
     +'<div id="macro-ta-'+k+'" style="font-size:13.5px;color:var(--text-primary);line-height:1.8;margin-top:8px;padding:10px;background:var(--bg-page);border:1px solid var(--border);border-radius:8px;">載入技術線圖中...</div>'
@@ -9425,11 +9428,12 @@ function _drawMacroChart(k, hoverIdx){
   var bars = c.bars, ind = _mcIndicators(bars);
   var n = bars.length;
   // 可左右拖曳：off＝往左偏移幾根，畫面範圍是 s0 ~ e-1
-  var off = Math.max(0, Math.min(_macroChartOffset[k]||0, Math.max(0, n-MACRO_CHART_SHOW)));
+  var nShow = Math.min(n, _macroChartShow[k]||MACRO_CHART_SHOW);
+  var off = Math.max(0, Math.min(_macroChartOffset[k]||0, n-nShow));
   _macroChartOffset[k] = off;
-  var e = n-off, s0 = Math.max(0, e-MACRO_CHART_SHOW), cnt = e-s0;
+  var e = n-off, s0 = Math.max(0, e-nShow), cnt = e-s0;
   var latestBtn = document.getElementById('macro-latest-'+k);
-  if(latestBtn) latestBtn.style.display = off>0 ? '' : 'none';
+  if(latestBtn) latestBtn.style.display = (off>0 || nShow!==Math.min(n,MACRO_CHART_SHOW)) ? '' : 'none';
   var dpr = _chartDpr();
   var W = canvas.clientWidth || 340, Hh = 250;
   canvas.width = W*dpr; canvas.height = Hh*dpr;
@@ -9503,7 +9507,7 @@ function _drawMacroChart(k, hoverIdx){
   var trendEl = document.getElementById('macro-trend-'+k);
   if(trendEl){ trendEl.innerHTML = trendHtml; trendEl.style.display = trendHtml ? 'block' : 'none'; }
   // K棒（台股慣例：收紅漲、收綠跌）
-  var bw = Math.max(1, Math.min(8, step*0.65));
+  var bw = Math.max(1, Math.min(12, step*0.65));
   for(var i=s0;i<e;i++){
     var b = bars[i], col = b[4]>=b[1] ? '#f85149' : '#3fb950', x = X(i);
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1;
@@ -9548,7 +9552,7 @@ function _drawMacroChart(k, hoverIdx){
     ctx.strokeStyle = dimC; ctx.lineWidth = 0.8; ctx.setLineDash([3,3]);
     ctx.beginPath(); ctx.moveTo(X(hi2),pTop); ctx.lineTo(X(hi2),Hh-4); ctx.stroke(); ctx.setLineDash([]);
   }
-  _macroChartLayout[k] = {s0:s0, e:e, padL:padL, step:step};
+  _macroChartLayout[k] = {s0:s0, e:e, padL:padL, step:step, plotW:plotW, n:n};
   _macroChartInfo(k, hi2===null ? e-1 : hi2, ind);
   if(!canvas.dataset.bound){
     canvas.dataset.bound = '1';
@@ -9565,6 +9569,35 @@ function _drawMacroChart(k, hoverIdx){
       _macroChartOffset[k] = drag.off + Math.round((clientX-drag.x)/lay.step);
       _drawMacroChart(k);
     };
+    // 兩指縮放（手機）／Ctrl＋滾輪（電腦），做法跟個股K線相同
+    var pinch = null, pinched = false; // pinched：縮放後手指全部離開前，不當成拖曳或點一下
+    var zoomBegin = function(cx){
+      var lay = _macroChartLayout[k]; if(!lay) return null;
+      var x = cx - canvas.getBoundingClientRect().left;
+      return {n:lay.e-lay.s0, off:_macroChartOffset[k]||0, at:lay.s0+(x-lay.padL)/lay.step}; // at＝手指中間對到第幾根
+    };
+    var zoomTo = function(z, cnt, cx){
+      var lay = _macroChartLayout[k]; if(!z || !lay) return;
+      cnt = Math.max(Math.min(MACRO_CHART_MIN,lay.n), Math.min(MACRO_CHART_MAX, lay.n, Math.round(cnt)));
+      var off = 0; // 本來就在最新一根時，縮放後最新一根仍留在右邊
+      if(z.off>0){
+        var x = cx - canvas.getBoundingClientRect().left;
+        off = Math.max(0, Math.min(lay.n-cnt, Math.round(lay.n - cnt - (z.at - (x-lay.padL)/(lay.plotW/cnt)))));
+      }
+      if(cnt===lay.e-lay.s0 && off===(_macroChartOffset[k]||0)) return;
+      _macroChartShow[k] = cnt; _macroChartOffset[k] = off;
+      _drawMacroChart(k);
+    };
+    var pinchInfo = function(ev){ var a=ev.touches[0], b=ev.touches[1]; return {d:Math.max(20, Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY)), x:(a.clientX+b.clientX)/2}; };
+    canvas.addEventListener('gesturestart', function(ev){ ev.preventDefault(); }); // iPhone：不要整頁放大
+    canvas.addEventListener('wheel', function(ev){
+      if(!ev.ctrlKey) return; // 一般滾輪照常捲頁面
+      ev.preventDefault();
+      var z = zoomBegin(ev.clientX); if(!z) return;
+      var dy = Math.max(-60, Math.min(60, ev.deltaMode===1 ? ev.deltaY*20 : ev.deltaY)), d = z.n*(Math.exp(dy*0.004)-1);
+      if(Math.abs(d)<1) d = dy>0 ? 1 : dy<0 ? -1 : 0;
+      zoomTo(z, z.n+d, ev.clientX);
+    }, {passive:false});
     canvas.addEventListener('mousedown', function(ev){
       drag.x = ev.clientX; drag.off = _macroChartOffset[k]||0; canvas.style.cursor = 'grabbing';
     });
@@ -9576,10 +9609,21 @@ function _drawMacroChart(k, hoverIdx){
     canvas.addEventListener('mouseup', mouseEnd);
     canvas.addEventListener('mouseleave', function(){ mouseEnd(); _drawMacroChart(k); });
     canvas.addEventListener('touchstart', function(ev){
+      if(ev.touches.length>=2){
+        ev.preventDefault(); drag.x = null; drag.intent = null;
+        var p = pinchInfo(ev); pinched = true; pinch = {d:p.d, z:zoomBegin(p.x)};
+        return;
+      }
+      pinch = null; pinched = false;
       drag.x = ev.touches[0].clientX; drag.y = ev.touches[0].clientY;
       drag.off = _macroChartOffset[k]||0; drag.intent = null;
-    }, {passive:true});
+    }, {passive:false});
     canvas.addEventListener('touchmove', function(ev){
+      if(pinched){
+        if(ev.cancelable) ev.preventDefault();
+        if(pinch && pinch.z && ev.touches.length>=2){ var p = pinchInfo(ev); zoomTo(pinch.z, pinch.z.n*pinch.d/p.d, p.x); }
+        return;
+      }
       if(drag.x===null) return;
       var x = ev.touches[0].clientX, y = ev.touches[0].clientY;
       if(drag.intent===null){
@@ -9590,8 +9634,9 @@ function _drawMacroChart(k, hoverIdx){
       ev.preventDefault();
       panTo(x);
     }, {passive:false});
-    canvas.addEventListener('touchcancel', function(){ drag.x = null; drag.intent = null; });
-    canvas.addEventListener('touchend', function(){
+    canvas.addEventListener('touchcancel', function(){ pinch = null; pinched = false; drag.x = null; drag.intent = null; });
+    canvas.addEventListener('touchend', function(ev){
+      if(pinched){ if(ev.cancelable) ev.preventDefault(); pinch = null; if(!ev.touches.length) pinched = false; return; }
       if(drag.intent===null && drag.x!==null) _drawMacroChart(k, idxAt(drag.x)); // 點一下：顯示當天數值
       drag.x = null; drag.intent = null;
     });
@@ -9674,7 +9719,7 @@ function _macroTaRender(k, ind){
       return '<div style="display:flex;gap:8px;"><span style="flex-shrink:0;color:var(--text-secondary);width:34px;">'+r[0]+'</span><span>'+r[1]+'</span></div>';
     }).join('')
     +'<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);">'+meaning.join('')+'</div>'
-    +'<div style="font-size:11px;color:var(--text-dim);margin-top:4px;">資料：Yahoo Finance 日K（'+_macroChartCache[k].bars[n-1][0]+'）。依技術指標自動判讀，僅供參考，非投資建議。左右拖曳圖表可往前看，點一下或滑鼠移過去可查看當天數值。</div>';
+    +'<div style="font-size:11px;color:var(--text-dim);margin-top:4px;">資料：Yahoo Finance 日K（'+_macroChartCache[k].bars[n-1][0]+'）。依技術指標自動判讀，僅供參考，非投資建議。</div>';
 }
 function openMarginReport(){
   // 融資維持率是XQ原始資料，只給管理者
